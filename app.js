@@ -7,7 +7,7 @@ import { zeigeVerlauf } from './ansicht/verlauf.js';
 import { zeigeEinstellungen, zeigeEinrichtung } from './ansicht/einstellungen.js';
 import { erstelleSync } from './logik/sync.js';
 
-export const VERSION = '0.5';
+export const VERSION = '0.6';
 
 const app = {
   z: lade(),

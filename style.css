@@ -332,3 +332,58 @@ body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 html:not([data-theme="hell"]) #leiste { background: rgba(28, 33, 42, .68); border-color: rgba(255, 255, 255, .12); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 html[data-theme="hell"] #leiste { background: rgba(255, 255, 255, .72); box-shadow: 0 10px 30px rgba(16, 19, 24, .12); }
 .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* ---------- Übungssuche (Blatt) ---------- */
+.blatt { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; }
+.blatt-innen { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--bg); border-radius: 24px 24px 0 0;
+  padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .3); }
+html:not([data-theme="hell"]) .blatt-innen { background: rgba(24, 28, 36, .92); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 1px solid rgba(255, 255, 255, .1); }
+.blatt-innen h2 { margin: 4px 0 8px; }
+.blatt-offen { overflow: hidden; }
+.suchliste { list-style: none; margin: 6px 0 0; padding: 0; }
+.suchliste li { border-bottom: 1px solid var(--linie); }
+.suchliste button { width: 100%; text-align: left; background: none; border: none; padding: 10px 2px; min-height: 52px; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.suchliste .name { font-weight: 600; }
+.knopf.auswahl { text-align: left; padding: 0 14px; color: var(--leise); }
+
+/* ---------- Supersätze ---------- */
+.supersatz { border-left: 3px solid var(--neon); padding-left: 8px; margin: 14px 0; border-radius: 4px; }
+.supersatz > .ss-titel { font-size: 12px; font-weight: 700; color: var(--neon); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 -4px 4px; }
+.knopf.klein-knopf { width: auto; padding: 0 12px; min-height: 40px; font-size: 14px; }
+.ss-marke { font-size: 11px; font-weight: 700; color: var(--neon); }
+.werkzeuge { flex-wrap: wrap; }
+.mini.an { background: var(--neon-dunkel); border-color: var(--neon); }
+.kacheln.zwei { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; }
+.rmwerte { white-space: nowrap; }
+
+/* ---------- Intensität ---------- */
+.intensitaet { margin: 6px 0 8px; }
+.intensitaet strong { font-size: 34px; color: var(--neon); font-weight: 800; }
+.intensitaet span { font-weight: 600; }
+.segmente { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; }
+.segmente i { height: 30px; border-radius: 6px; background: var(--flaeche2); }
+.segmente i.an { background: var(--neon); }
+.segmente i.an:nth-child(-n+6) { background: color-mix(in srgb, var(--neon) 55%, var(--flaeche2)); }
+.segmente i.an:nth-child(n+7):nth-child(-n+11) { background: color-mix(in srgb, var(--neon) 78%, var(--flaeche2)); }
+
+/* ---------- Jahresübersicht ---------- */
+.jahr { display: grid; grid-template-columns: 26px repeat(31, 1fr); gap: 2px; margin-top: 10px; align-items: center; }
+.jahr .mon { font-size: 10px; color: var(--leise); }
+.jahr i, .jahrlegende i { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--flaeche2); }
+.jahr i.nix { background: transparent; }
+.jahr i.s1, .jahrlegende i.s1 { background: color-mix(in srgb, var(--neon) 35%, var(--flaeche2)); }
+.jahr i.s2, .jahrlegende i.s2 { background: color-mix(in srgb, var(--neon) 58%, var(--flaeche2)); }
+.jahr i.s3, .jahrlegende i.s3 { background: color-mix(in srgb, var(--neon) 80%, var(--flaeche2)); }
+.jahr i.s4, .jahrlegende i.s4 { background: var(--neon); }
+.jahr i.heute { outline: 1.5px solid var(--text); outline-offset: 0; }
+.jahrlegende { display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: 8px; }
+.jahrlegende i { width: 10px; }
+
+/* ---------- Wochenauswertung ---------- */
+.auswertung .vergleich { font-size: 12px; font-weight: 700; }
+.auswertung .vergleich.plus { color: var(--neon); }
+.auswertung .vergleich.minus { color: var(--gefahr); }
+.auswertung .tipp { background: var(--neon-dunkel); border-radius: 12px; padding: 8px 10px; margin-top: 10px; font-size: 14px; }
+.planzeile .zeile.eng { flex-wrap: nowrap; gap: 4px; }
+.planzeile .mini { min-width: 36px; min-height: 40px; padding: 0; flex: none; }
+.planzeile .eingabe.klein { flex: 1 1 0; min-width: 0; }

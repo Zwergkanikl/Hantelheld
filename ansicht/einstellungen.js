@@ -3,6 +3,7 @@ import { zahl, datum, neueId, neuerZustand } from '../logik/speicher.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 import { koerpergewichtAm } from '../logik/staerke.js';
 import { MUSKELN } from '../daten/uebungen.js';
+import { waehleUebung } from './suche.js';
 import { STARTPLAN } from '../daten/startplan.js';
 
 let offenerTag = null;
@@ -66,11 +67,17 @@ export function zeigeEinstellungen(main, app) {
 
   // Plan
   const plan = el('section', { class: 'karte' }, el('h2', {}, 'Trainingsplan'),
-    el('p', { class: 'leise klein' }, 'Aus deinem Vault übernommen. Änderungen gelten ab dem nächsten Training.'));
+    el('p', { class: 'leise klein' }, 'Aus deinem Vault übernommen. Änderungen gelten ab dem nächsten Training.'),
+    el('div', { class: 'reihe' }, el('span', {}, 'Ablauf'), el('div', { class: 'segment' }, [['wochentage', 'Wochentage'], ['rotation', 'Rotation']].map(([k, v]) =>
+      el('button', { class: (z.plan.modus || 'wochentage') === k ? 'an' : '', 'aria-pressed': (z.plan.modus || 'wochentage') === k ? 'true' : 'false',
+        onclick: () => app.aendern(z => { z.plan.modus = k; z.plan.t = Date.now(); }) }, v)))),
+    el('p', { class: 'leise klein' }, z.plan.modus === 'rotation'
+      ? 'Rotation: Die App schlägt immer den nächsten Tag in der Reihe vor, egal welcher Wochentag ist.'
+      : 'Wochentage: Jeder Tag hat seinen festen Wochentag. An anderen Tagen kommt der nächste in der Reihe.'));
   for (const tag of z.plan.tage) plan.append(tagEditor(app, tag));
   plan.append(el('button', { class: 'knopf zart klein', onclick: () => {
     if (!confirm('Plan auf den Trainingsplan aus dem Vault zurücksetzen? Deine Trainings bleiben erhalten.')) return;
-    app.aendern(z => { z.plan = { tage: structuredClone(STARTPLAN), t: Date.now() }; });
+    app.aendern(z => { z.plan = { tage: structuredClone(STARTPLAN), modus: z.plan.modus, t: Date.now() }; });
   } }, 'Plan zurücksetzen'));
   main.append(plan);
 
@@ -116,7 +123,7 @@ export function zeigeEinstellungen(main, app) {
       } }, 'Speichern'),
       el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
 
-  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.5 · Richtwerte: strengthlevel.com'));
+  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.6 · Richtwerte: strengthlevel.com'));
 }
 
 function tagEditor(app, tag) {
@@ -140,22 +147,21 @@ function tagEditor(app, tag) {
       return el('label', { class: 'eingabe klein' }, f, el('span', { class: 'einheit' }, label));
     };
     det.append(el('div', { class: 'planzeile' },
-      el('div', { class: 'name' }, u?.name || e.id, e.notiz ? el('div', { class: 'leise klein' }, e.notiz) : null),
+      el('div', { class: 'name' }, u?.name || e.id, e.supersatz ? el('div', { class: 'ss-marke' }, '🔗 Supersatz mit der nächsten') : null, e.notiz ? el('div', { class: 'leise klein' }, e.notiz) : null),
       el('div', { class: 'zeile eng' }, anz('aufw', 'Aufw.'), anz('arbeit', 'Sätze'),
+        i < tag.uebungen.length - 1 ? el('button', { class: 'mini' + (e.supersatz ? ' an' : ''), 'aria-pressed': e.supersatz ? 'true' : 'false',
+          'aria-label': `${u?.name} als Supersatz mit der nächsten Übung`, title: 'Supersatz mit nächster',
+          onclick: () => app.aendern(z => { const x = tagIn(z, tag.id).uebungen[i]; x.supersatz = !x.supersatz; z.plan.t = Date.now(); }) }, '🔗') : null,
         el('button', { class: 'mini', 'aria-label': 'nach oben', disabled: i === 0 ? true : null, onclick: () => schiebe(app, tag.id, i, -1) }, '↑'),
         el('button', { class: 'mini', 'aria-label': 'nach unten', disabled: i === tag.uebungen.length - 1 ? true : null, onclick: () => schiebe(app, tag.id, i, 1) }, '↓'),
         el('button', { class: 'mini', 'aria-label': 'entfernen', onclick: () => {
           if (confirm(`${u?.name || e.id} aus ${tag.name} entfernen?`)) app.aendern(z => { tagIn(z, tag.id).uebungen.splice(i, 1); z.plan.t = Date.now(); });
         } }, '✕'))));
   });
-  const neu = el('select', { class: 'feld', 'aria-label': `Übung zu ${tag.name} hinzufügen` }, el('option', { value: '' }, '+ Übung hinzufügen …'),
-    alleUebungen(z).sort((a, b) => a.name.localeCompare(b.name, 'de')).map(u => el('option', { value: u.id }, `${u.name}${GERAET_HINWEIS[u.geraet] ? '' : ''}`)));
-  neu.addEventListener('change', () => {
-    if (!neu.value) return;
-    const id = neu.value;
+  det.append(el('button', { class: 'knopf zart', onclick: () => waehleUebung(app, { titel: `Übung zu ${tag.name}`, ohne: tag.uebungen.map(e => e.id) }, id => {
+    offenerTag = tag.id;
     app.aendern(z => { tagIn(z, tag.id).uebungen.push({ id, aufw: 1, arbeit: 2, notiz: '' }); z.plan.t = Date.now(); });
-  });
-  det.append(neu);
+  }) }, '＋ Übung hinzufügen'));
   return det;
 }
 const tagIn = (z, id) => z.plan.tage.find(t => t.id === id);

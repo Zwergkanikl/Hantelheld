@@ -4,6 +4,8 @@ import { uebung } from '../logik/uebungen.js';
 import { MUSKELN } from '../daten/uebungen.js';
 import { ABEND } from '../daten/startplan.js';
 import { naechsterTag, laufendesTraining, starteTraining } from '../logik/training.js';
+import { wochenAuswertung, montagVon } from '../logik/auswertung.js';
+import { RAENGE } from '../logik/staerke.js';
 
 const KURZ = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
@@ -46,6 +48,10 @@ export function zeigeHeute(main, app) {
     el('div', { class: 'fortschritt', role: 'progressbar', 'aria-valuenow': anzahl, 'aria-valuemax': ziel },
       el('div', { style: `width:${Math.min(100, (anzahl / ziel) * 100)}%` }))));
 
+  // Wochenauswertung: nach dem letzten Training der Woche oder am Sonntag, am Montag/Dienstag die Vorwoche
+  const karteW = auswertungsKarte(app, jetzt, anzahl, z.plan.tage.length);
+  if (karteW) main.append(karteW);
+
   // Nächstes Training
   if (!lauf) {
     const tagId = naechsterTag(z, jetzt);
@@ -54,7 +60,7 @@ export function zeigeHeute(main, app) {
       const anzSaetze = tag.uebungen.reduce((n, e) => n + (e.aufw || 0) + (e.arbeit || 0), 0);
       const muskeln = [...new Set(tag.uebungen.flatMap(e => uebung(z, e.id)?.haupt || []))];
       main.append(el('section', { class: 'karte gross' },
-        el('p', { class: 'leise klein' }, tag.wochentag === ((new Date().getDay() + 6) % 7) + 1 ? 'Heute dran' : 'Als Nächstes'),
+        el('p', { class: 'leise klein' }, z.plan.modus !== 'rotation' && tag.wochentag === ((new Date().getDay() + 6) % 7) + 1 ? 'Heute dran' : 'Als Nächstes'),
         el('h2', {}, tag.name),
         el('p', { class: 'leise klein' }, `${tag.uebungen.length} Übungen · ${anzSaetze} Sätze · ca. ${Math.round(anzSaetze * 2.5 / 5) * 5} Min.`),
         el('div', { class: 'muskelchips' }, muskeln.slice(0, 6).map(m => el('span', {}, MUSKELN[m]))),
@@ -88,4 +94,39 @@ export function zeigeHeute(main, app) {
 
 function kachel(wert, name) {
   return el('div', { class: 'kachel gross-k' }, el('span', { class: 'leise klein' }, name), el('strong', {}, wert));
+}
+
+const ZU = 'gym.auswertung.zu';
+function auswertungsKarte(app, jetzt, anzahlDieseWoche, planTage) {
+  const z = app.z;
+  const wt = (new Date(jetzt).getDay() + 6) % 7; // 0 = Montag
+  const diese = montagVon(jetzt);
+  let montag = null;
+  if (wt === 6 || (anzahlDieseWoche >= Math.max(1, planTage) && anzahlDieseWoche > 0)) montag = diese;
+  else if (wt <= 1) montag = montagVon(diese - 1);
+  if (montag == null || String(montag) === localStorage.getItem(ZU)) return null;
+  const a = wochenAuswertung(z, montag);
+  if (!a.trainings) return null;
+  const fmt = v => v >= 1000 ? `${kgText(Math.round(v / 100) / 10)} t` : `${Math.round(v)} kg`;
+  const vergleich = (jetztW, vorher) => {
+    if (!vorher) return null;
+    const p = Math.round((jetztW / vorher - 1) * 100);
+    return el('span', { class: 'vergleich ' + (p >= 0 ? 'plus' : 'minus') }, `${p >= 0 ? '▲' : '▼'} ${Math.abs(p)} %`);
+  };
+  const kachelV = (wert, name, v) => el('div', { class: 'kachel gross-k' }, el('span', { class: 'leise klein' }, name), el('strong', {}, wert), v);
+  const vorwoche = montag !== diese;
+  const tipp = a.zuKurz ? `${a.zuKurz.gruppe} kam ${vorwoche ? 'letzte' : 'diese'} Woche zu kurz (${a.zuKurz.saetze} ${a.zuKurz.saetze === 1 ? 'Satz' : 'Sätze'}). Plan da nächste Woche ein, zwei Sätze mehr ein.`
+    : a.trainings >= a.ziel ? 'Alle Trainings geschafft. Stark, so weitermachen! 💪'
+    : `${a.ziel - a.trainings} ${a.ziel - a.trainings === 1 ? 'Training' : 'Trainings'} weniger als geplant. Nächste Woche holst du das.`;
+  return el('section', { class: 'karte auswertung' },
+    el('div', { class: 'zeile' }, el('h3', {}, vorwoche ? '📊 Deine letzte Woche' : '📊 Deine Woche'),
+      el('button', { class: 'mini leise', 'aria-label': 'Auswertung ausblenden', onclick: () => { localStorage.setItem(ZU, String(montag)); app.zeige(); } }, '✕')),
+    el('div', { class: 'kacheln drei' },
+      kachelV(`${a.trainings}/${a.ziel}`, 'Trainings', null),
+      kachelV(String(a.saetze), 'Sätze', vergleich(a.saetze, a.saetzeVorher)),
+      kachelV(fmt(a.volumen), 'Volumen', vergleich(a.volumen, a.volumenVorher))),
+    a.prs.length ? el('p', { class: 'klein' }, `🏆 ${a.prs.length} ${a.prs.length === 1 ? 'neuer Bestwert' : 'neue Bestwerte'}: ${[...new Set(a.prs.map(p => uebung(z, p.uebungId)?.name))].join(', ')}`) : null,
+    a.aufstiege.length ? el('p', { class: 'klein' }, `⬆️ Rang-Aufstieg: ${a.aufstiege.map(x => `${MUSKELN[x.muskel]} → ${RAENGE[x.neu]}`).join(', ')}`) : null,
+    el('p', { class: 'tipp' }, tipp),
+    a.saetzeVorher ? el('p', { class: 'leise klein' }, 'Pfeile: Vergleich zur Woche davor.') : null);
 }

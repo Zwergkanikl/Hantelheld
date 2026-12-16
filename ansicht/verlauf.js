@@ -1,11 +1,13 @@
 import { el, kgText } from './dom.js';
 import { kurve } from './kurve.js';
-import { uebung } from '../logik/uebungen.js';
+import { uebung, GRUPPEN } from '../logik/uebungen.js';
+import { intensitaet, einRM, einRMListe, jahresDaten } from '../logik/auswertung.js';
+import { datum } from '../logik/speicher.js';
 import { ART_NAME, aendereSatz, loescheSatz, pruefe } from '../logik/training.js';
 import { zahl } from '../logik/speicher.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-let gewaehlteUebung = null, offen = null, zeitraum = 'monat', kalMonat = null;
+let gewaehlteUebung = null, offen = null, zeitraum = 'monat', kalMonat = null, jahr = null, alleRM = false;
 
 export function zeigeVerlauf(main, app) {
   const z = app.z;
@@ -32,11 +34,15 @@ export function zeigeVerlauf(main, app) {
       werte.map((w, i) => el('div', { class: 'saeule' + (i === werte.length - 1 ? ' letzte' : ''), title: `${w.l}: ${fmtVol(w.v)}` },
         el('div', { class: 'b', style: `height:${Math.max(2, (w.v / max) * 100)}px` }), el('div', { class: 'l' }, w.l))))));
 
+  // Intensität
+  main.append(intensitaetsKarte(z));
+
   // Erholung je Muskelgruppe
   main.append(erholung(z, satzVon, trainings));
 
-  // Kalender
+  // Kalender und Jahr
   main.append(kalender(app, trainings));
+  main.append(jahresKarte(app));
 
   main.append(el('h2', { class: 'abschnitt' }, 'Übungen'));
   // Kurve pro Übung
@@ -52,12 +58,19 @@ export function zeigeVerlauf(main, app) {
   const u = uebung(z, gewaehlteUebung);
   const punkte = kurve(z, gewaehlteUebung);
   const einheit = u?.massstab === 'wiederholungen' ? 'Wdh.' : (u?.geraet === 'koerpergewicht' ? 'kg inkl. Körpergewicht' : 'kg');
+  const rmJetzt = einRM(z, gewaehlteUebung, Date.now() - 42 * TAG), rmBest = einRM(z, gewaehlteUebung);
   main.append(el('section', { class: 'karte' }, auswahl,
+    rmBest ? el('div', { class: 'kacheln zwei' },
+      el('div', { class: 'kachel' }, el('span', { class: 'leise klein' }, '1RM jetzt (6 Wochen)'), el('strong', {}, rmJetzt ? `${kgText(Math.round(rmJetzt.kg * 2) / 2)} kg` : '–')),
+      el('div', { class: 'kachel' }, el('span', { class: 'leise klein' }, '1RM Bestwert'), el('strong', {}, `${kgText(Math.round(rmBest.kg * 2) / 2)} kg`))) : null,
     el('p', { class: 'leise klein' }, u?.massstab === 'wiederholungen' ? 'Beste Wiederholungszahl pro Training' : `Geschätztes Maximum für 1 Wdh. pro Training (${einheit})`),
     diagramm(punkte, einheit),
     el('details', {}, el('summary', { class: 'klein' }, 'Als Tabelle'),
       el('table', { class: 'tabelle klein' }, el('tr', {}, el('th', {}, 'Datum'), el('th', {}, 'Wert'), el('th', {}, '')),
         [...punkte].reverse().map(p => el('tr', {}, el('td', {}, datumKurz(p.datum)), el('td', {}, kgText(p.wert)), el('td', {}, p.pr ? '🏆 Bestwert' : '')))))));
+
+  // 1RM aller Übungen
+  main.append(rmKarte(app));
 
   // Trainingsliste
   main.append(el('h2', { class: 'abschnitt' }, 'Alle Trainings'));
@@ -129,11 +142,7 @@ function wochenEimer(n) {
   return { von: e[0].von, eimer: e };
 }
 
-const GRUPPEN = {
-  Brust: ['brust'], Rücken: ['latissimus', 'ruecken_mitte', 'rueckenstrecker', 'trapez_oben'],
-  Schultern: ['schulter_vorne', 'schulter_seite', 'schulter_hinten', 'rotatoren'], Arme: ['bizeps', 'trizeps', 'unterarme'],
-  Beine: ['quadrizeps', 'beinbeuger', 'gesaess', 'gesaess_seite', 'adduktoren', 'waden', 'schienbein', 'hueftbeuger'], Bauch: ['bauch', 'bauch_schraeg'],
-};
+
 function erholung(z, satzVon, trainings) {
   const jetzt = Date.now();
   const zuletzt = {}, woche = {};
@@ -224,4 +233,63 @@ function diagramm(punkte, einheit) {
   });
   svg.append(tip);
   return svg;
+}
+
+/* ---------- Intensität ---------- */
+function intensitaetsKarte(z) {
+  const i = intensitaet(z);
+  const karte = el('section', { class: 'karte' }, el('div', { class: 'zeile' }, el('h3', {}, 'Intensität'), el('span', { class: 'leise klein' }, 'letzte 12 Wochen')));
+  if (!i) { karte.append(el('p', { class: 'leise klein' }, 'Nach ein paar Trainings siehst du hier, wie hart du trainierst.')); return karte; }
+  const an = Math.round(i.prozent / 100 * 16);
+  karte.append(
+    el('p', { class: 'intensitaet' }, el('strong', {}, `${i.prozent}`), el('span', {}, ' %'), el('span', { class: 'leise' }, ` ${i.stufe}`)),
+    el('div', { class: 'segmente', role: 'img', 'aria-label': `Intensität ${i.prozent} Prozent, ${i.stufe}` },
+      [...Array(16)].map((_, k) => el('i', { class: k < an ? 'an' : '' }))),
+    el('p', { class: 'leise klein' }, `${i.saetze} Arbeitssätze. Failure- und PR-Sätze zählen voll, normale Sätze danach, wie nah sie an deinem Bestwert waren.`));
+  return karte;
+}
+
+/* ---------- 1RM aller Übungen ---------- */
+function rmKarte(app) {
+  const z = app.z;
+  const liste = einRMListe(z);
+  const karte = el('section', { class: 'karte' }, el('div', { class: 'zeile' }, el('h3', {}, 'Geschätztes 1RM'), el('span', { class: 'leise klein' }, 'jetzt · Bestwert')));
+  if (!liste.length) { karte.append(el('p', { class: 'leise klein' }, 'Kommt nach deinen ersten Sätzen mit Gewicht (bis 12 Wdh.).')); return karte; }
+  const zeigen = alleRM ? liste : liste.slice(0, 6);
+  const r = v => v ? `${kgText(Math.round(v.kg * 2) / 2)} kg` : '–';
+  karte.append(el('ul', { class: 'erholung' }, zeigen.map(e => el('li', {},
+    el('span', {}, uebung(z, e.uebungId)?.name || e.uebungId),
+    el('span', { class: 'rmwerte' }, el('strong', {}, r(e.jetzt)), el('span', { class: 'leise klein' }, ` · ${r(e.best)}`))))));
+  if (liste.length > 6) karte.append(el('button', { class: 'knopf zart', onclick: () => { alleRM = !alleRM; app.zeige(); } }, alleRM ? 'Weniger zeigen' : `Alle ${liste.length} zeigen`));
+  karte.append(el('p', { class: 'leise klein' }, 'Das Gewicht, das du ungefähr genau einmal schaffen würdest, geschätzt aus Sätzen mit bis zu 12 Wdh.'));
+  return karte;
+}
+
+/* ---------- Jahresübersicht ---------- */
+function jahresKarte(app) {
+  const z = app.z;
+  jahr = jahr || new Date().getFullYear();
+  const d = jahresDaten(z, jahr);
+  const werte = [...d.tage.values()].sort((a, b) => a - b);
+  const stufe = v => { if (!v) return 0; const r = werte.indexOf(v) / Math.max(1, werte.length - 1); return r < 0.25 ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4; };
+  const heute = datum(Date.now());
+  const raster = el('div', { class: 'jahr', role: 'img', 'aria-label': `${jahr}: ${d.trainings} Trainings an ${d.tageMitTraining} Tagen` });
+  for (let m = 0; m < 12; m++) {
+    raster.append(el('span', { class: 'mon' }, MON[m]));
+    const tage = new Date(jahr, m + 1, 0).getDate();
+    for (let t = 1; t <= 31; t++) {
+      if (t > tage) { raster.append(el('i', { class: 'nix' })); continue; }
+      const key = datum(new Date(jahr, m, t, 12).getTime());
+      raster.append(el('i', { class: `s${stufe(d.tage.get(key))}${key === heute ? ' heute' : ''}`, title: d.tage.has(key) ? `${t}. ${MON[m]}: Training` : '' }));
+    }
+  }
+  return el('section', { class: 'karte' },
+    el('div', { class: 'zeile' }, el('button', { class: 'mini', 'aria-label': 'Jahr zurück', onclick: () => { jahr--; app.zeige(); } }, '‹'),
+      el('h3', {}, `Jahr ${jahr}`), el('button', { class: 'mini', 'aria-label': 'Jahr vor', onclick: () => { jahr++; app.zeige(); } }, '›')),
+    el('div', { class: 'kacheln drei' },
+      el('div', { class: 'kachel' }, el('span', { class: 'leise klein' }, 'Trainings'), el('strong', {}, String(d.trainings))),
+      el('div', { class: 'kachel' }, el('span', { class: 'leise klein' }, 'Trainingstage'), el('strong', {}, String(d.tageMitTraining))),
+      el('div', { class: 'kachel' }, el('span', { class: 'leise klein' }, 'Serie'), el('strong', {}, `${d.serieWochen} ${d.serieWochen === 1 ? 'Woche' : 'Wochen'}`))),
+    raster,
+    el('div', { class: 'jahrlegende leise klein' }, 'weniger', [0, 1, 2, 3, 4].map(n => el('i', { class: `s${n}` })), 'mehr Volumen'));
 }

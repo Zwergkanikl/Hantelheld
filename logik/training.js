@@ -11,13 +11,16 @@ export function laufendesTraining(z) {
   return aktiv(z).filter(t => t.ende == null).pop() || null;
 }
 
-/** Heute ein Plan-Wochentag und noch nicht trainiert: dieser Tag. Sonst der nächste in der Reihe. */
+/**
+ * Modus Wochentage: heute ein Plan-Wochentag und noch nicht trainiert → dieser Tag, sonst der nächste in der Reihe.
+ * Modus Rotation: immer der Tag nach dem zuletzt trainierten, egal welcher Wochentag ist.
+ */
 export function naechsterTag(z, jetzt = Date.now()) {
   const tage = z.plan.tage;
   const wt = ((new Date(jetzt).getDay() + 6) % 7) + 1;
   const heute = datum(jetzt);
   const trainings = aktiv(z);
-  const heuteTag = tage.find(t => t.wochentag === wt);
+  const heuteTag = z.plan.modus === 'rotation' ? null : tage.find(t => t.wochentag === wt);
   if (heuteTag && !trainings.some(t => t.tagId === heuteTag.id && datum(t.start) === heute)) return heuteTag.id;
   const letztes = trainings.pop();
   if (!letztes) return tage[0]?.id;
@@ -66,6 +69,9 @@ export function starteTraining(z, tagId, jetzt = Date.now()) {
   const tag = z.plan.tage.find(t => t.id === tagId);
   const t = { id: neueId(), tagId, name: tag?.name || tagId, start: jetzt, ende: null, t: jetzt, geloescht: false,
     uebungen: (tag?.uebungen || []).map(e => e.id) };
+  // Supersätze aus dem Plan: „supersatz“ verbindet eine Übung mit der nächsten.
+  const plan = tag?.uebungen || [];
+  plan.forEach((e, i) => { if (e.supersatz && plan[i + 1]) { t.gruppe = t.gruppe || {}; const g = t.gruppe[e.id] || e.id; t.gruppe[e.id] = g; t.gruppe[plan[i + 1].id] = g; } });
   z.trainings[t.id] = t;
   for (const e of tag?.uebungen || []) {
     const v = gewichtsVorschlag(z, e.id);
@@ -207,8 +213,61 @@ export function tauscheUebung(z, trainingId, altId, neuId, jetzt = Date.now()) {
     delete s.vorschlag;
   }
   const i = tr.uebungen.indexOf(altId);
+  if (tr.gruppe?.[altId] && !tr.gruppe[neuId]) { tr.gruppe[neuId] = tr.gruppe[altId]; if (!erledigt) delete tr.gruppe[altId]; }
   if (!tr.uebungen.includes(neuId)) {
     if (erledigt) tr.uebungen.splice(i + 1, 0, neuId); else tr.uebungen.splice(i, 1, neuId);
   } else if (!erledigt) tr.uebungen.splice(i, 1);
   tr.t = jetzt;
+}
+
+/* ---------- Supersätze ---------- */
+/** Übungen, die mit uid einen Supersatz bilden (in Trainingsreihenfolge), oder [] wenn keiner. */
+export function supersatzVon(tr, uid) {
+  const g = tr?.gruppe?.[uid];
+  if (!g) return [];
+  const l = (tr.uebungen || []).filter(id => tr.gruppe[id] === g);
+  return l.length > 1 ? l : [];
+}
+
+/** uid mit der nächsten Übung im Training verbinden. */
+export function verbindeSupersatz(z, trainingId, uid, jetzt = Date.now()) {
+  const tr = z.trainings[trainingId];
+  const l = tr?.uebungen || [];
+  const i = l.indexOf(uid);
+  if (i < 0 || i + 1 >= l.length) return false;
+  tr.gruppe = tr.gruppe || {};
+  const g = tr.gruppe[uid] || uid;
+  tr.gruppe[uid] = g;
+  const alt = tr.gruppe[l[i + 1]];
+  for (const id of l) if (alt && tr.gruppe[id] === alt) tr.gruppe[id] = g;
+  tr.gruppe[l[i + 1]] = g;
+  tr.t = jetzt;
+  return true;
+}
+
+/** uid aus seinem Supersatz lösen. Bleibt nur eine Übung übrig, wird auch die gelöst. */
+export function loeseSupersatz(z, trainingId, uid, jetzt = Date.now()) {
+  const tr = z.trainings[trainingId];
+  if (!tr?.gruppe?.[uid]) return;
+  const g = tr.gruppe[uid];
+  delete tr.gruppe[uid];
+  const rest = Object.keys(tr.gruppe).filter(id => tr.gruppe[id] === g);
+  if (rest.length < 2) for (const id of rest) delete tr.gruppe[id];
+  else if (g === uid) for (const id of rest) tr.gruppe[id] = rest[0];
+  tr.t = jetzt;
+}
+
+/**
+ * Nach einem abgehakten Satz: Pause starten oder direkt zur nächsten Übung des Supersatzes?
+ * Die Pause kommt erst, wenn die Runde durch ist.
+ */
+export function nachSatz(z, satzId) {
+  const s = z.saetze[satzId];
+  const tr = s && z.trainings[s.trainingId];
+  const gruppe = supersatzVon(tr, s?.uebungId);
+  if (!gruppe.length) return { pause: true, weiter: null };
+  const offen = id => Object.values(z.saetze).some(x => x.trainingId === tr.id && x.uebungId === id && !x.fertig && !x.geloescht);
+  const i = gruppe.indexOf(s.uebungId);
+  const weiter = gruppe.slice(i + 1).find(offen);
+  return weiter ? { pause: false, weiter } : { pause: true, weiter: null };
 }

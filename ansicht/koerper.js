@@ -4,6 +4,7 @@ import { MUSKELN } from '../daten/uebungen.js';
 import { MUSKELINFOS } from '../daten/muskelinfos.js';
 import { stufen, koerpergewichtAm, RAENGE } from '../logik/staerke.js';
 import { saetzeDieseWoche } from '../logik/training.js';
+import { einRMvonSatz, einRM } from '../logik/auswertung.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 
 let gewaehlt = null;
@@ -65,6 +66,12 @@ function info(z, m, s, kgw, jetzt) {
       s ? el('span', { class: `marke rang-text${s.rang}` }, `${s.grob ? '≈ ' : ''}${RAENGE[s.rang]}`) : el('span', { class: 'marke' }, 'keine Daten')),
     s ? el('p', {}, `Rang ${s.rang} von 10 (Richtwert-Stufe: ${STUFEN[s.stufe]}), aus ${u?.name || s.uebungId}${s.grob ? '. Maschine/Kabel, nur grob vergleichbar' : ''}.`) : null,
     s ? el('p', { class: 'klein' }, ziel == null ? 'Höchster Rang erreicht. Legende! 👑' : `Bis ${RAENGE[s.rang + 1]}: ${fehlt}.`) : null,
+    s && u ? (() => {
+      const rm = z.saetze[s.satzId] ? einRMvonSatz(z, z.saetze[s.satzId]) : null;
+      const best = einRM(z, u.id, jetzt - 42 * 86400000);
+      const w = best?.kg ?? rm;
+      return w ? el('p', { class: 'klein' }, el('strong', {}, `Geschätztes 1RM: ${kgText(Math.round(w * 2) / 2)} kg`), ` bei ${u.name}${u.geraet === 'koerpergewicht' ? ' (inkl. Körpergewicht)' : ''}.`) : null;
+    })() : null,
     !mitRichtwert ? el('p', { class: 'hinweis klein' }, 'Für diesen Muskel gibt es keinen brauchbaren Richtwert. Du siehst seine Übungen nur im Verlauf.') : null,
     el('p', { class: 'klein' }, `Sätze diese Woche: ${saetzeDieseWoche(z, m, jetzt)}`),
     el('p', { class: 'leise' }, MUSKELINFOS[m]?.funktion || ''),

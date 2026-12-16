@@ -2,7 +2,9 @@ import { el, kgText, toast, WOCHENTAGE, GERAET_HINWEIS } from './dom.js';
 import { zahl, datum } from '../logik/speicher.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 import { ARTEN, ART_NAME, naechsterTag, laufendesTraining, starteTraining, neuerSatz, hakeAb, aendereSatz,
-  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung, tauscheUebung, scheiben } from '../logik/training.js';
+  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung, tauscheUebung, scheiben,
+  supersatzVon, verbindeSupersatz, loeseSupersatz, nachSatz } from '../logik/training.js';
+import { waehleUebung } from './suche.js';
 import { pauseLesen, pauseStarten, pauseAendern, pauseMelden, pauseStoppen } from '../logik/pause.js';
 import { STEIGERUNG } from '../daten/startplan.js';
 import { feiern } from './feier.js';
@@ -35,13 +37,14 @@ function zeigeStart(main, app) {
   if (!tag) { main.append(el('p', {}, 'Kein Tag im Plan. Leg in den Einstellungen einen an.')); return; }
   const karte = el('section', { class: 'karte gross' },
     el('div', { class: 'zeile' }, el('h2', {}, tag.name),
-      el('span', { class: 'marke' }, tag.id === vorschlag ? 'Vorschlag' : (WOCHENTAGE[tag.wochentag] || ''))),
-    tag.wochentag ? el('p', { class: 'leise' }, `Laut Plan am ${WOCHENTAGE[tag.wochentag]}`) : null,
+      el('span', { class: 'marke' }, tag.id === vorschlag ? 'Vorschlag' : (z.plan.modus === 'rotation' ? '' : WOCHENTAGE[tag.wochentag] || ''))),
+    z.plan.modus === 'rotation' ? el('p', { class: 'leise' }, tag.id === vorschlag ? 'Als Nächstes in deiner Rotation' : 'Rotation: anderer Tag gewählt')
+      : tag.wochentag ? el('p', { class: 'leise' }, `Laut Plan am ${WOCHENTAGE[tag.wochentag]}`) : null,
     el('ol', { class: 'uebungsliste' }, tag.uebungen.map(e => {
       const u = uebung(z, e.id);
       const lm = letztesMal(z, e.id);
       return el('li', {},
-        el('div', { class: 'name' }, u?.name || e.id),
+        el('div', { class: 'name' }, u?.name || e.id, e.supersatz ? el('span', { class: 'ss-marke' }, ' 🔗 Supersatz mit nächster') : null),
         el('div', { class: 'leise klein' }, saetzeText(e), e.notiz ? ` · ${e.notiz}` : ''),
         lm ? el('div', { class: 'leise klein' }, 'Letztes Mal: ' + letztesText(lm)) : null);
     })),
@@ -82,6 +85,7 @@ function zeigeLaufend(main, app, tr) {
   const saetze = Object.values(z.saetze).filter(s => s.trainingId === tr.id && !s.geloescht).sort((a, b) => a.nr - b.nr);
   const planTag = z.plan.tage.find(t => t.id === tr.tagId);
   const ids = tr.uebungen || [...new Set(saetze.map(s => s.uebungId))];
+  const huellen = {};
   for (const uid of ids) {
     const u = uebung(z, uid);
     const eigene = saetze.filter(s => s.uebungId === uid);
@@ -96,21 +100,20 @@ function zeigeLaufend(main, app, tr) {
         `💡 Steigern: ${kgText(eigene.find(x => x.vorschlag).kg)} kg × 8 vorgeschlagen (letztes Mal überall 10 Wdh.)`) : null,
       el('div', { class: 'saetze' }, eigene.map(s => satzZeile(app, s, u))),
       el('button', { class: 'knopf zart', onclick: () => app.aendern(z => neuerSatz(z, tr.id, uid, 'normal')) }, '+ Satz'),
-      werkzeuge(app, tr, uid, u, eigene));
-    main.append(karte);
+      werkzeuge(app, tr, uid, u, eigene, ids));
+    karte.id = 'u-' + uid;
+    const gruppe = supersatzVon(tr, uid);
+    if (gruppe.length) {
+      const g = tr.gruppe[uid];
+      if (!huellen[g]) { huellen[g] = el('div', { class: 'supersatz' }, el('p', { class: 'ss-titel' }, `🔗 Supersatz · Pause erst nach ${gruppe.length === 2 ? 'beiden' : 'allen'}`)); main.append(huellen[g]); }
+      huellen[g].append(karte);
+    } else main.append(karte);
   }
 
   // Übung hinzufügen
-  const auswahl = el('select', { class: 'feld', 'aria-label': 'Übung hinzufügen' },
-    el('option', { value: '' }, 'Übung hinzufügen …'),
-    alleUebungen(z).filter(u => !ids.includes(u.id)).sort((a, b) => a.name.localeCompare(b.name, 'de'))
-      .map(u => el('option', { value: u.id }, u.name)));
-  auswahl.addEventListener('change', () => {
-    if (!auswahl.value) return;
-    const id = auswahl.value;
-    app.aendern(z => { const t = z.trainings[tr.id]; t.uebungen = t.uebungen || ids; if (!t.uebungen.includes(id)) t.uebungen.push(id); neuerSatz(z, tr.id, id, 'normal'); });
-  });
-  main.append(el('section', { class: 'karte' }, auswahl));
+  main.append(el('button', { class: 'knopf zart', onclick: () => waehleUebung(app, { titel: 'Übung hinzufügen', ohne: ids }, id =>
+    app.aendern(z => { const t = z.trainings[tr.id]; t.uebungen = t.uebungen || ids; if (!t.uebungen.includes(id)) t.uebungen.push(id); neuerSatz(z, tr.id, id, 'normal'); })) },
+    '＋ Übung hinzufügen'));
 
   main.append(el('div', { class: 'aktionen' },
     el('button', { class: 'knopf haupt', onclick: () => {
@@ -131,24 +134,21 @@ function zeigeLaufend(main, app, tr) {
   tickPause(app, true);
 }
 
-function werkzeuge(app, tr, uid, u, eigene) {
-  const z = app.z;
+function werkzeuge(app, tr, uid, u, eigene, ids) {
   const box = el('div');
   const knoepfe = el('div', { class: 'werkzeuge' });
   // Übung tauschen, z. B. wenn das Gerät besetzt ist
-  const tausch = el('select', { class: 'feld klein', 'aria-label': `${u?.name || uid} tauschen` },
-    el('option', { value: '' }, '⇄ Übung tauschen …'),
-    (() => {
-      const gleiche = alleUebungen(z).filter(x => x.id !== uid && u && x.haupt.some(m => u.haupt.includes(m)));
-      const rest = alleUebungen(z).filter(x => x.id !== uid && !gleiche.includes(x));
-      const sortiert = l => l.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(x => el('option', { value: x.id }, x.name));
-      return [el('optgroup', { label: 'Gleiche Muskeln' }, sortiert(gleiche)), el('optgroup', { label: 'Alle' }, sortiert(rest))];
-    })());
-  tausch.addEventListener('change', () => { if (tausch.value) app.aendern(z => tauscheUebung(z, tr.id, uid, tausch.value)); });
-  knoepfe.append(tausch);
+  knoepfe.append(el('button', { class: 'knopf zart klein-knopf', 'aria-label': `${u?.name || uid} tauschen`,
+    onclick: () => waehleUebung(app, { titel: `${u?.name || 'Übung'} tauschen`, ohne: [uid], passendZu: u }, neu => app.aendern(z => tauscheUebung(z, tr.id, uid, neu))) }, '⇄ Tauschen'));
+  // Supersatz mit der nächsten Übung
+  const i = ids.indexOf(uid);
+  const imSupersatz = supersatzVon(tr, uid).length > 0;
+  if (imSupersatz) knoepfe.append(el('button', { class: 'knopf zart klein-knopf', onclick: () => app.aendern(z => loeseSupersatz(z, tr.id, uid)) }, '✂️ Supersatz lösen'));
+  if (i >= 0 && i + 1 < ids.length && !(imSupersatz && tr.gruppe[ids[i + 1]] === tr.gruppe[uid])) knoepfe.append(el('button', { class: 'knopf zart klein-knopf',
+    'aria-label': 'Supersatz mit der nächsten Übung', onclick: () => app.aendern(z => verbindeSupersatz(z, tr.id, uid)) }, '🔗 Supersatz'));
   // Scheibenrechner für die Langhantel
   if (u?.geraet === 'langhantel') {
-    knoepfe.append(el('button', { class: 'knopf zart', style: 'width:auto;padding:0 14px', onclick: () => {
+    knoepfe.append(el('button', { class: 'knopf zart klein-knopf', onclick: () => {
       const offen = eigene.find(s => !s.fertig && s.kg > 0) || eigene[eigene.length - 1];
       const kg = offen?.kg;
       const p = kg ? scheiben(kg) : null;
@@ -208,8 +208,13 @@ function satzZeile(app, s, u) {
     const r = hakeAb(z, s.id, w);
     if (!r.ok) { gesperrt = false; toast(r.fehler); return; }
     app.speichern();
-    pauseStarten(z.einstellungen.pauseSek || 120);
+    const weiter = nachSatz(z, s.id);
+    if (weiter.pause) pauseStarten(z.einstellungen.pauseSek || 120);
     app.zeige();
+    if (!weiter.pause) {
+      toast(`Supersatz: weiter mit ${uebung(z, weiter.weiter)?.name || 'der nächsten Übung'}`);
+      document.getElementById('u-' + weiter.weiter)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     const nachRang = stufen(z, Date.now());
     const aufstiege = Object.keys(nachRang).filter(m => vorRang[m] && nachRang[m].rang > vorRang[m].rang)
       .map(m => ({ muskel: m, alt: vorRang[m].rang, neu: nachRang[m].rang }));
