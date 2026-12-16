@@ -1,6 +1,6 @@
 {
-  "name": "Gym-App",
-  "short_name": "Gym",
+  "name": "Hantelheld",
+  "short_name": "Hantelheld",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

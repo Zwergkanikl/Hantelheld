@@ -51,11 +51,12 @@ function zeigeStart(main, app) {
   main.append(karte);
 
   const heute = datum(Date.now());
-  const erledigt = !!z.abend?.[heute];
+  const eintrag = z.abend?.[heute];
+  const erledigt = eintrag === true || !!eintrag?.an;
   main.append(el('section', { class: 'karte' },
     el('div', { class: 'zeile' }, el('h3', {}, `Jeden Abend: ${ABEND.name}`),
       el('button', { class: 'haken' + (erledigt ? ' an' : ''), 'aria-pressed': erledigt ? 'true' : 'false', 'aria-label': 'Planks heute erledigt',
-        onclick: () => app.aendern(z => { z.abend = z.abend || {}; if (erledigt) delete z.abend[heute]; else z.abend[heute] = true; }) }, '✓')),
+        onclick: () => app.aendern(z => { z.abend = z.abend || {}; z.abend[heute] = { an: !erledigt, t: Date.now() }; }) }, '✓')),
     el('p', { class: 'leise klein' }, ABEND.text)));
 
   main.append(el('section', { class: 'karte leise klein' }, el('h3', {}, 'Steigerung'),

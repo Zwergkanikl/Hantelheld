@@ -16,7 +16,7 @@ export function zeigeEinrichtung(main, app) {
   } }, text);
   main.append(el('section', { class: 'einrichtung' },
     el('div', { class: 'logo' }, '⚡'),
-    el('h1', {}, 'Willkommen'),
+    el('h1', {}, 'Willkommen bei Hantelheld'),
     el('p', { class: 'leise' }, 'Dein Trainingsplan (Push, Pull, Arme, Beine, Brust/Rücken) ist schon drin. Zwei kurze Fragen für das Körperbild:'),
     el('h3', {}, 'Welche Richtwerte?'),
     el('div', { class: 'chips' }, knopf('mann', 'Männer'), knopf('frau', 'Frauen')),
@@ -98,8 +98,9 @@ export function zeigeEinstellungen(main, app) {
     } catch { toast('Das ist keine gültige Sicherung'); }
     datei.value = '';
   });
+  main.append(syncKarte(app));
   main.append(el('section', { class: 'karte' }, el('h2', {}, 'Sicherung'),
-    el('p', { class: 'leise klein' }, 'Alles liegt auf diesem Gerät. Sync zwischen iPhone, iPad und PC kommt im nächsten Schritt. Bis dahin ab und zu eine Sicherung speichern.'),
+    el('p', { class: 'leise klein' }, 'Speichert alles als Datei, zusätzlich zum Sync.'),
     el('div', { class: 'zeile eng' },
       el('button', { class: 'knopf zart', onclick: () => {
         const blob = new Blob([JSON.stringify(z, null, 1)], { type: 'application/json' });
@@ -108,7 +109,7 @@ export function zeigeEinstellungen(main, app) {
       } }, 'Speichern'),
       el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
 
-  main.append(el('p', { class: 'leise klein mitte' }, 'Gym-App 0.2 · Richtwerte: strengthlevel.com'));
+  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.3 · Richtwerte: strengthlevel.com'));
 }
 
 function tagEditor(app, tag) {
@@ -153,4 +154,29 @@ function tagEditor(app, tag) {
 const tagIn = (z, id) => z.plan.tage.find(t => t.id === id);
 function schiebe(app, tagId, i, d) {
   app.aendern(z => { const l = tagIn(z, tagId).uebungen; [l[i], l[i + d]] = [l[i + d], l[i]]; z.plan.t = Date.now(); });
+}
+
+function syncKarte(app) {
+  const sync = app.sync;
+  const karte = el('section', { class: 'karte' }, el('h2', {}, 'Geräte-Sync'));
+  if (!sync?.eingerichtet) { karte.append(el('p', { class: 'leise klein' }, 'Sync ist nicht eingerichtet.')); return karte; }
+  const info = el('p', { class: 'klein', id: 'syncinfo' }, sync.info());
+  const nutzer = sync.nutzer();
+  if (nutzer) {
+    karte.append(el('p', { class: 'klein' }, `Angemeldet als ${nutzer.email}`), info,
+      el('div', { class: 'zeile eng' },
+        el('button', { class: 'knopf zart', onclick: () => sync.jetzt() }, 'Jetzt abgleichen'),
+        el('button', { class: 'knopf zart', onclick: () => { if (confirm('Abmelden? Deine Daten bleiben auf diesem Gerät.')) { sync.abmelden(); app.zeige(); } } }, 'Abmelden')));
+    return karte;
+  }
+  const mail = el('input', { class: 'feld', type: 'email', autocomplete: 'username', placeholder: 'E-Mail', 'aria-label': 'E-Mail' });
+  const pw = el('input', { class: 'feld', type: 'password', autocomplete: 'current-password', placeholder: 'Passwort', 'aria-label': 'Passwort' });
+  const los = el('button', { class: 'knopf haupt', onclick: async () => {
+    los.disabled = true; los.textContent = 'Melde an …';
+    try { await sync.anmelden(mail.value.trim(), pw.value); toast('Angemeldet, Daten werden abgeglichen'); app.zeige(); }
+    catch (e) { toast(e.message); los.disabled = false; los.textContent = 'Anmelden'; }
+  } }, 'Anmelden');
+  karte.append(el('p', { class: 'leise klein' }, 'Melde dich mit deinem Konto von Avanti Italiano an. Dann sind deine Trainings auf iPhone, iPad und PC gleich.'),
+    mail, pw, los, info);
+  return karte;
 }

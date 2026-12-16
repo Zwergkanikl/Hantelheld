@@ -4,13 +4,14 @@ import { zeigeTraining, tickPause } from './ansicht/training.js';
 import { zeigeKoerper } from './ansicht/koerper.js';
 import { zeigeVerlauf } from './ansicht/verlauf.js';
 import { zeigeEinstellungen, zeigeEinrichtung } from './ansicht/einstellungen.js';
+import { erstelleSync } from './logik/sync.js';
 
-export const VERSION = '0.1';
+export const VERSION = '0.3';
 
 const app = {
   z: lade(),
   bereich: localStorage.getItem('gym.bereich') || 'training',
-  speichern() { speichere(this.z); },
+  speichern() { speichere(this.z); this.sync?.bald(); },
   aendern(fn) { fn(this.z); this.speichern(); this.zeige(); },
   zeige() {
     const main = document.getElementById('inhalt');
@@ -44,11 +45,22 @@ async function bildschirmAn(a) {
     } else if (!laeuft && sperre) { await sperre.release(); sperre = null; }
   } catch { sperre = null; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { app.z = lade(); app.zeige(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { app.z = lade(); app.zeige(); app.sync?.bald(300); } });
 window.addEventListener('storage', e => { if (e.key === 'gym.zustand') { app.z = lade(); app.zeige(); } });
 setInterval(() => tickPause(app), 250);
 
+const CFG = window.APP_CONFIG || {};
+app.sync = erstelleSync({ url: CFG.supabaseUrl, key: CFG.supabaseKey }, {
+  holen: () => app.z,
+  setzen: z => { app.z = z; speichere(z); },
+  // Nach dem Abgleich nur neu zeichnen, wenn gerade nicht getippt wird.
+  nachher: () => { if (!document.activeElement || !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) app.zeige(); },
+});
+app.sync.beobachte(() => { const e = document.getElementById('syncinfo'); if (e) e.textContent = app.sync.info(); });
+window.addEventListener('online', () => app.sync.bald(500));
+
 app.zeige();
+app.sync.bald(800);
 window.gymApp = app;
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
