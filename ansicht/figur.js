@@ -44,6 +44,8 @@ const punkte = (pts, spiegel) => pts.map(([x, y]) => `${spiegel ? B - x : x},${y
 export function figur(seite) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 200 375');
+  svg.setAttribute('width', '200'); svg.setAttribute('height', '375');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svg.setAttribute('class', 'figur');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', seite === 'vorne' ? 'Körper von vorne' : 'Körper von hinten');

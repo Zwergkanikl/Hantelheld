@@ -97,8 +97,8 @@ select.feld { appearance: none; background-image: linear-gradient(45deg, transpa
 
 /* Körper */
 .figuren { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.figuren figure { margin: 0; text-align: center; }
-.figur { width: 100%; height: auto; max-height: 420px; }
+.figuren figure { margin: 0; text-align: center; min-width: 0; }
+.figur { display: block; width: 100%; height: auto; aspect-ratio: 200 / 375; max-height: 420px; margin: 0 auto; }
 .figur .silhouette { fill: var(--silhouette); }
 .figur .muskel { stroke: var(--bg); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; transition: fill .2s; }
 .figur .leer { fill: var(--leer); }
@@ -296,3 +296,4 @@ html[data-theme="dunkel"] .vorschlag { color: var(--neon); }
 .erholung li strong { white-space: nowrap; }
 .werkzeuge .knopf { white-space: nowrap; }
 .werkzeuge select { flex: 1; margin: 6px 0 0; }
+.figuren { align-items: start; }
