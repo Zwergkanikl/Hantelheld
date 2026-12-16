@@ -5,21 +5,44 @@ import { ART_NAME, aendereSatz, loescheSatz, pruefe } from '../logik/training.js
 import { zahl } from '../logik/speicher.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-let gewaehlteUebung = null, offen = null;
+let gewaehlteUebung = null, offen = null, zeitraum = 'monat', kalMonat = null;
 
 export function zeigeVerlauf(main, app) {
   const z = app.z;
-  main.append(el('header', { class: 'kopf' }, el('h1', {}, 'Verlauf')));
+  main.append(el('header', { class: 'kopf' }, el('h1', {}, 'Statistik')));
   const trainings = Object.values(z.trainings).filter(t => !t.geloescht && t.ende != null).sort((a, b) => b.start - a.start);
   const satzVon = id => Object.values(z.saetze).filter(s => s.trainingId === id && s.fertig && !s.geloescht);
 
-  // Wochenübersicht: letzte 8 Wochen, Trainings pro Woche
-  main.append(wochen(trainings));
+  // Zeitraum
+  main.append(el('div', { class: 'segment', role: 'tablist' }, Object.entries(ZEITRAUM).map(([k, v]) =>
+    el('button', { class: zeitraum === k ? 'an' : '', role: 'tab', 'aria-selected': zeitraum === k ? 'true' : 'false', onclick: () => { zeitraum = k; app.zeige(); } }, v.name))));
+  const { von, eimer } = ZEITRAUM[zeitraum].eimer();
+  const imZeitraum = trainings.filter(t => t.start >= von);
+  const arbeit = imZeitraum.flatMap(t => satzVon(t.id)).filter(s => s.art !== 'aufwaermen');
+  const vol = l => l.reduce((n, s) => n + (s.kg > 0 ? s.kg * s.wdh : 0), 0);
+  const fmtVol = v => v >= 1000 ? `${kgText(Math.round(v / 100) / 10)} t` : `${Math.round(v)} kg`;
+  main.append(el('div', { class: 'kacheln drei' },
+    kachel(String(imZeitraum.length), 'Einheiten'), kachel(String(arbeit.length), 'Sätze'), kachel(fmtVol(vol(arbeit)), 'Volumen')));
 
+  // Volumen pro Abschnitt
+  const werte = eimer.map(e => ({ ...e, v: vol(imZeitraum.filter(t => t.start >= e.von && t.start < e.bis).flatMap(t => satzVon(t.id)).filter(s => s.art !== 'aufwaermen')) }));
+  const max = Math.max(1, ...werte.map(w => w.v));
+  main.append(el('section', { class: 'karte' }, el('div', { class: 'zeile' }, el('h3', {}, 'Volumen'), el('span', { class: 'leise klein' }, 'kg × Wdh., ohne Aufwärmen')),
+    el('div', { class: 'saeulen', role: 'img', 'aria-label': 'Volumen: ' + werte.map(w => `${w.l} ${Math.round(w.v)} kg`).join(', ') },
+      werte.map((w, i) => el('div', { class: 'saeule' + (i === werte.length - 1 ? ' letzte' : ''), title: `${w.l}: ${fmtVol(w.v)}` },
+        el('div', { class: 'b', style: `height:${Math.max(2, (w.v / max) * 100)}px` }), el('div', { class: 'l' }, w.l))))));
+
+  // Erholung je Muskelgruppe
+  main.append(erholung(z, satzVon, trainings));
+
+  // Kalender
+  main.append(kalender(app, trainings));
+
+  main.append(el('h2', { class: 'abschnitt' }, 'Übungen'));
   // Kurve pro Übung
   const geuebt = [...new Set(Object.values(z.saetze).filter(s => s.fertig && !s.geloescht && z.trainings[s.trainingId] && !z.trainings[s.trainingId].geloescht).map(s => s.uebungId))];
   if (!geuebt.length) {
-    main.append(el('section', { class: 'karte' }, el('p', { class: 'leise' }, 'Noch keine Trainings. Nach deinem ersten Training siehst du hier Kurven und Bestwerte.')));
+    main.append(el('section', { class: 'karte' }, el('p', { class: 'leise' }, 'Nach deinem ersten Training siehst du hier Kurven und Bestwerte pro Übung.')));
     return;
   }
   if (!geuebt.includes(gewaehlteUebung)) gewaehlteUebung = geuebt[0];
@@ -37,7 +60,7 @@ export function zeigeVerlauf(main, app) {
         [...punkte].reverse().map(p => el('tr', {}, el('td', {}, datumKurz(p.datum)), el('td', {}, kgText(p.wert)), el('td', {}, p.pr ? '🏆 Bestwert' : '')))))));
 
   // Trainingsliste
-  main.append(el('h2', { class: 'abschnitt' }, 'Trainings'));
+  main.append(el('h2', { class: 'abschnitt' }, 'Alle Trainings'));
   for (const t of trainings) {
     const saetze = satzVon(t.id).sort((a, b) => a.nr - b.nr);
     const volumen = saetze.filter(s => s.art !== 'aufwaermen').reduce((n, s) => n + (s.kg > 0 ? s.kg * s.wdh : 0), 0);
@@ -85,23 +108,77 @@ function alertKurz(t) { import('./dom.js').then(m => m.toast(t)); }
 
 const datumKurz = d => { const [j, m, t] = d.split('-'); return `${Number(t)}.${Number(m)}.${j.slice(2)}`; };
 
-function wochen(trainings) {
-  const heute = new Date(); heute.setHours(0, 0, 0, 0);
-  const montag = heute.getTime() - ((heute.getDay() + 6) % 7) * 86400000;
-  const balken = [];
-  for (let i = 7; i >= 0; i--) {
-    const von = montag - i * 7 * 86400000, bis = von + 7 * 86400000;
-    balken.push({ von, n: trainings.filter(t => t.start >= von && t.start < bis).length });
-  }
-  const max = Math.max(5, ...balken.map(b => b.n));
-  return el('section', { class: 'karte' }, el('div', { class: 'zeile' }, el('h3', {}, 'Trainings pro Woche'),
-      el('span', { class: 'leise klein' }, `diese Woche: ${balken[7].n}`)),
-    el('div', { class: 'wochen', role: 'img', 'aria-label': 'Trainings pro Woche, letzte 8 Wochen: ' + balken.map(b => b.n).join(', ') },
-      balken.map((b, i) => el('div', { class: 'woche', title: `Woche ab ${new Date(b.von).toLocaleDateString('de-DE')}: ${b.n}` },
-        el('div', { class: 'wert klein' }, b.n ? String(b.n) : ''),
-        el('div', { class: 'balken' + (i === 7 ? ' jetzt' : ''), style: `height:${Math.max(2, (b.n / max) * 64)}px` }),
-        el('div', { class: 'leise mini-text' }, i === 7 ? 'jetzt' : `KW${kw(new Date(b.von))}`)))));
+const kachel = (wert, name) => el('div', { class: 'kachel gross-k' }, el('span', { class: 'leise klein' }, name), el('strong', {}, wert));
+const TAG = 86400000;
+const tagStart = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const montagVon = ms => tagStart(ms) - ((new Date(ms).getDay() + 6) % 7) * TAG;
+const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const ZEITRAUM = {
+  woche: { name: 'Woche', eimer: () => { const m = montagVon(Date.now()); return { von: m, eimer: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((l, i) => ({ l, von: m + i * TAG, bis: m + (i + 1) * TAG })) }; } },
+  monat: { name: 'Monat', eimer: () => wochenEimer(5) },
+  quartal: { name: '3 Monate', eimer: () => wochenEimer(13) },
+  jahr: { name: 'Jahr', eimer: () => {
+    const jetzt = new Date(); const e = [];
+    for (let i = 11; i >= 0; i--) { const a = new Date(jetzt.getFullYear(), jetzt.getMonth() - i, 1); const b = new Date(jetzt.getFullYear(), jetzt.getMonth() - i + 1, 1); e.push({ l: MON[a.getMonth()], von: a.getTime(), bis: b.getTime() }); }
+    return { von: e[0].von, eimer: e };
+  } },
+};
+function wochenEimer(n) {
+  const m = montagVon(Date.now()); const e = [];
+  for (let i = n - 1; i >= 0; i--) { const von = m - i * 7 * TAG; e.push({ l: i === 0 ? 'jetzt' : `KW${kw(new Date(von))}`, von, bis: von + 7 * TAG }); }
+  return { von: e[0].von, eimer: e };
 }
+
+const GRUPPEN = {
+  Brust: ['brust'], Rücken: ['latissimus', 'ruecken_mitte', 'rueckenstrecker', 'trapez_oben'],
+  Schultern: ['schulter_vorne', 'schulter_seite', 'schulter_hinten', 'rotatoren'], Arme: ['bizeps', 'trizeps', 'unterarme'],
+  Beine: ['quadrizeps', 'beinbeuger', 'gesaess', 'gesaess_seite', 'adduktoren', 'waden', 'schienbein', 'hueftbeuger'], Bauch: ['bauch', 'bauch_schraeg'],
+};
+function erholung(z, satzVon, trainings) {
+  const jetzt = Date.now();
+  const zuletzt = {}, woche = {};
+  const montag = montagVon(jetzt);
+  for (const t of trainings) for (const s of satzVon(t.id)) {
+    if (s.art === 'aufwaermen') continue;
+    const u = uebung(z, s.uebungId); if (!u) continue;
+    for (const [g, ms] of Object.entries(GRUPPEN)) if (u.haupt.some(m => ms.includes(m))) {
+      zuletzt[g] = Math.max(zuletzt[g] || 0, t.ende || t.start);
+      if (t.start >= montag) woche[g] = (woche[g] || 0) + 1;
+    }
+  }
+  return el('section', { class: 'karte' }, el('div', { class: 'zeile' }, el('h3', {}, 'Erholung'), el('span', { class: 'leise klein' }, 'Sätze diese Woche')),
+    el('ul', { class: 'erholung' }, Object.keys(GRUPPEN).map(g => {
+      const h = zuletzt[g] ? (jetzt - zuletzt[g]) / 3600000 : null;
+      const [k, t] = h == null ? ['leer', 'noch nicht trainiert'] : h < 24 ? ['muede', 'erschöpft'] : h < 48 ? ['erholt', 'erholt sich'] : ['bereit', 'bereit'];
+      return el('li', {}, el('div', {}, el('strong', {}, g), el('div', { class: 'leise klein' },
+        `${woche[g] || 0} ${woche[g] === 1 ? 'Satz' : 'Sätze'}${h != null ? ` · ${h < 1 ? 'gerade eben' : h < 24 ? `vor ${Math.round(h)} Std.` : `vor ${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? 'Tag' : 'Tagen'}`}` : ''}`)),
+        el('span', { class: `ampel ${k}` }, t));
+    })));
+}
+
+function kalender(app, trainings) {
+  const jetzt = new Date();
+  kalMonat = kalMonat || { j: jetzt.getFullYear(), m: jetzt.getMonth() };
+  const erster = new Date(kalMonat.j, kalMonat.m, 1);
+  const tage = new Date(kalMonat.j, kalMonat.m + 1, 0).getDate();
+  const versatz = (erster.getDay() + 6) % 7;
+  const trainiert = new Map();
+  for (const t of trainings) { const d = new Date(t.start); if (d.getFullYear() === kalMonat.j && d.getMonth() === kalMonat.m) trainiert.set(d.getDate(), t.name || t.tagId); }
+  const blaettern = d => { const n = new Date(kalMonat.j, kalMonat.m + d, 1); kalMonat = { j: n.getFullYear(), m: n.getMonth() }; app.zeige(); };
+  return el('section', { class: 'karte' },
+    el('div', { class: 'zeile' }, el('button', { class: 'mini', 'aria-label': 'Monat zurück', onclick: () => blaettern(-1) }, '‹'),
+      el('h3', {}, `${erster.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })} · ${trainiert.size} Trainings`),
+      el('button', { class: 'mini', 'aria-label': 'Monat vor', onclick: () => blaettern(1) }, '›')),
+    el('div', { class: 'kalender' },
+      ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => el('div', { class: 'kopfzeile' }, t)),
+      [...Array(versatz)].map(() => el('div', { class: 'tag leer' })),
+      [...Array(tage)].map((_, i) => {
+        const n = i + 1;
+        const heute = n === jetzt.getDate() && kalMonat.m === jetzt.getMonth() && kalMonat.j === jetzt.getFullYear();
+        return el('div', { class: 'tag' + (trainiert.has(n) ? ' trainiert' : '') + (heute ? ' heute' : ''), title: trainiert.get(n) || '' }, String(n));
+      })));
+}
+
 function kw(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const tag = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - tag);

@@ -59,3 +59,37 @@ export const tests = [
     gleich(saetzeDieseWoche(z, 'brust', DO), 2); gleich(saetzeDieseWoche(z, 'schulter_vorne', DO), 0);
   }],
 ];
+import { gewichtsVorschlag, scheiben, tauscheUebung } from '../logik/training.js';
+export const tests2 = [
+  ['Gewichtsvorschlag nach der Steigerungsregel', () => {
+    const z = neuerZustand(); tr(z, 't', 'push', MI - 7 * 86400000);
+    gleich(gewichtsVorschlag(z, 'schraegbank'), null);
+    s(z, 'a', 't', 'schraegbank', 'normal', 40, 10, 1); s(z, 'b', 't', 'schraegbank', 'normal', 40, 9, 2);
+    gleich(gewichtsVorschlag(z, 'schraegbank'), null);
+    z.saetze.b.wdh = 10;
+    gleich(gewichtsVorschlag(z, 'schraegbank'), { kg: 42.5, wdh: 8 });
+    s(z, 'c', 't', 'seitheben', 'normal', 6, 12, 3); s(z, 'd', 't', 'seitheben', 'normal', 6, 11, 4);
+    gleich(gewichtsVorschlag(z, 'seitheben'), { kg: 7, wdh: 8 });
+  }],
+  ['Training übernimmt den Vorschlag', () => {
+    const z = neuerZustand(); tr(z, 't', 'push', MI - 7 * 86400000);
+    s(z, 'a', 't', 'schraegbank', 'normal', 40, 10, 1); s(z, 'b', 't', 'schraegbank', 'normal', 40, 10, 2);
+    const t = starteTraining(z, 'push', MI);
+    const n = Object.values(z.saetze).filter(x => x.trainingId === t.id && x.uebungId === 'schraegbank' && x.art === 'normal');
+    gleich(n.map(x => [x.kg, x.wdh]), [[42.5, 8], [42.5, 8]]);
+  }],
+  ['Scheiben pro Seite', () => {
+    gleich(scheiben(60), [20]); gleich(scheiben(42.5), [10, 1.25]); gleich(scheiben(20), []); gleich(scheiben(15), null);
+    gleich(scheiben(101), null);
+  }],
+  ['Übung tauschen nimmt offene Sätze mit', () => {
+    const z = neuerZustand(); const t = starteTraining(z, 'push', MI);
+    const erster = Object.values(z.saetze).find(x => x.trainingId === t.id && x.uebungId === 'butterfly');
+    hakeAb(z, erster.id, { kg: 30, wdh: 10 }, MI);
+    tauscheUebung(z, t.id, 'butterfly', 'crossover', MI);
+    gleich(z.trainings[t.id].uebungen.includes('crossover'), true);
+    gleich(Object.values(z.saetze).filter(x => x.trainingId === t.id && x.uebungId === 'crossover' && !x.geloescht).length, 2);
+    gleich(z.saetze[erster.id].uebungId, 'butterfly');
+  }],
+];
+tests.push(...tests2);

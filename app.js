@@ -1,16 +1,17 @@
 import { lade, speichere } from './logik/speicher.js';
 import { laufendesTraining } from './logik/training.js';
 import { zeigeTraining, tickPause } from './ansicht/training.js';
+import { zeigeHeute } from './ansicht/heute.js';
 import { zeigeKoerper } from './ansicht/koerper.js';
 import { zeigeVerlauf } from './ansicht/verlauf.js';
 import { zeigeEinstellungen, zeigeEinrichtung } from './ansicht/einstellungen.js';
 import { erstelleSync } from './logik/sync.js';
 
-export const VERSION = '0.3';
+export const VERSION = '0.4';
 
 const app = {
   z: lade(),
-  bereich: localStorage.getItem('gym.bereich') || 'training',
+  bereich: localStorage.getItem('gym.bereich') || 'heute',
   speichern() { speichere(this.z); this.sync?.bald(); },
   aendern(fn) { fn(this.z); this.speichern(); this.zeige(); },
   zeige() {
@@ -20,7 +21,7 @@ const app = {
     main.replaceChildren();
     main.dataset.bereich = this.bereich;
     if (!this.z.einstellungen.eingerichtet) { zeigeEinrichtung(main, this); markiere(null); return; }
-    ({ training: zeigeTraining, koerper: zeigeKoerper, verlauf: zeigeVerlauf, einstellungen: zeigeEinstellungen })[this.bereich](main, this);
+    ({ heute: zeigeHeute, training: zeigeTraining, koerper: zeigeKoerper, verlauf: zeigeVerlauf, einstellungen: zeigeEinstellungen })[this.bereich](main, this);
     markiere(this.bereich);
     if (gleicherBereich) window.scrollTo(0, scroll);
     bildschirmAn(this);

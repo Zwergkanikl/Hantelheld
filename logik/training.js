@@ -68,8 +68,12 @@ export function starteTraining(z, tagId, jetzt = Date.now()) {
     uebungen: (tag?.uebungen || []).map(e => e.id) };
   z.trainings[t.id] = t;
   for (const e of tag?.uebungen || []) {
+    const v = gewichtsVorschlag(z, e.id);
     for (let i = 0; i < (e.aufw || 0); i++) neuerSatz(z, t.id, e.id, 'aufwaermen', jetzt);
-    for (let i = 0; i < (e.arbeit || 0); i++) neuerSatz(z, t.id, e.id, 'normal', jetzt);
+    for (let i = 0; i < (e.arbeit || 0); i++) {
+      const id = neuerSatz(z, t.id, e.id, 'normal', jetzt);
+      if (v) Object.assign(z.saetze[id], v, { vorschlag: true });
+    }
   }
   return t;
 }
@@ -164,4 +168,47 @@ export function letztesMal(z, uebungId, ohneTrainingId) {
   if (!saetze.length) return null;
   const tid = saetze[saetze.length - 1].trainingId;
   return saetze.filter(s => s.trainingId === tid);
+}
+
+/** Steigerungsregel aus dem Plan: in allen Arbeitssätzen (mind. 2) 10 Wdh. geschafft → mehr Gewicht, wieder bei 8 Wdh. */
+export function gewichtsVorschlag(z, uebungId) {
+  const u = uebung(z, uebungId);
+  if (!u || u.massstab === 'wiederholungen' || u.geraet === 'koerpergewicht') return null;
+  const normal = fertigeSaetze(z, uebungId).filter(s => s.art === 'normal');
+  if (!normal.length) return null;
+  const tid = normal[normal.length - 1].trainingId;
+  const letzte = normal.filter(s => s.trainingId === tid);
+  if (letzte.length < 2 || !letzte.every(s => s.wdh >= 10)) return null;
+  const kg = Math.max(...letzte.map(s => s.kg));
+  if (!(kg > 0)) return null;
+  const schritt = u.geraet === 'kurzhantel' ? (kg < 10 ? 1 : 2) : 2.5;
+  return { kg: Math.round((kg + schritt) * 100) / 100, wdh: 8 };
+}
+
+/** Scheiben pro Seite für eine 20-kg-Stange. null, wenn es nicht aufgeht. */
+export function scheiben(gesamt, stange = 20) {
+  if (!(gesamt >= stange)) return null;
+  let rest = Math.round(((gesamt - stange) / 2) * 100) / 100;
+  const out = [];
+  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (rest >= p - 1e-9) { out.push(p); rest = Math.round((rest - p) * 100) / 100; }
+  return rest > 1e-9 ? null : out;
+}
+
+/** Übung mitten im Training tauschen (Gerät besetzt). Offene Sätze wandern mit, erledigte bleiben. */
+export function tauscheUebung(z, trainingId, altId, neuId, jetzt = Date.now()) {
+  const tr = z.trainings[trainingId];
+  if (!tr || altId === neuId) return;
+  tr.uebungen = tr.uebungen || [];
+  const offen = Object.values(z.saetze).filter(s => s.trainingId === trainingId && s.uebungId === altId && !s.fertig && !s.geloescht);
+  const erledigt = Object.values(z.saetze).some(s => s.trainingId === trainingId && s.uebungId === altId && s.fertig && !s.geloescht);
+  for (const s of offen) {
+    const v = vorlage(z, neuId, s.art);
+    Object.assign(s, { uebungId: neuId, kg: v.kg, wdh: v.wdh, t: jetzt });
+    delete s.vorschlag;
+  }
+  const i = tr.uebungen.indexOf(altId);
+  if (!tr.uebungen.includes(neuId)) {
+    if (erledigt) tr.uebungen.splice(i + 1, 0, neuId); else tr.uebungen.splice(i, 1, neuId);
+  } else if (!erledigt) tr.uebungen.splice(i, 1);
+  tr.t = jetzt;
 }

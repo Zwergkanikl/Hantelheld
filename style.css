@@ -215,3 +215,84 @@ details summary { cursor: pointer; min-height: 32px; padding: 6px 0; }
 @keyframes einblenden { from { opacity: 0; } }
 @keyframes hupf { from { transform: scale(.6); opacity: 0; } }
 @keyframes wackel { 25% { transform: rotate(-12deg) scale(1.1); } 75% { transform: rotate(12deg) scale(1.1); } }
+
+/* ---------- Helles Design (Standard) ---------- */
+html[data-theme="hell"] {
+  --bg: #f2f3f7; --flaeche: #ffffff; --flaeche2: #f2f3f7; --linie: #e5e7ee; --text: #101318; --leise: #6b7280;
+  --neon: #10b981; --neon-dunkel: #d8f6ea; --gefahr: #e5484d; --warn: #e89400;
+  --leer: #d6dae2; --silhouette: #e8eaf0;
+  --r1: #8b909a; --r2: #c46f2c; --r3: #98a4b3; --r4: #f2b400; --r5: #12c2b2; --r6: #16c060; --r7: #3b8cff; --r8: #9b5cff; --r9: #f0405f; --r10: #ff6ef0;
+  color-scheme: light;
+}
+html[data-theme="hell"] .karte { border: none; box-shadow: 0 1px 2px rgba(16, 19, 24, .04), 0 6px 20px rgba(16, 19, 24, .05); border-radius: 20px; }
+html[data-theme="hell"] .karte.gross { box-shadow: 0 1px 2px rgba(16, 19, 24, .04), 0 8px 28px rgba(16, 185, 129, .14); }
+html[data-theme="hell"] .knopf.haupt { background: #101318; color: #fff; box-shadow: 0 6px 18px rgba(16, 19, 24, .18); }
+html[data-theme="hell"] .chip.an { background: #101318; border-color: #101318; color: #fff; }
+html[data-theme="hell"] .haken.an { color: #fff; box-shadow: none; }
+html[data-theme="hell"] .marke { color: #0b8a5f; }
+html[data-theme="hell"] #leiste { background: rgba(255, 255, 255, .92); }
+html[data-theme="hell"] #leiste button.aktiv { color: #101318; }
+html[data-theme="hell"] .satz.fertig .zahl { color: #0b8a5f; }
+html[data-theme="hell"] .pause { box-shadow: 0 6px 18px rgba(16, 185, 129, .2); }
+html[data-theme="hell"] .pausezeit strong { color: #0b8a5f; }
+html[data-theme="hell"] .toast { box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+html[data-theme="hell"] .feier { background: rgba(242, 243, 247, .7); }
+html[data-theme="hell"] .kopf.klebt { background: linear-gradient(var(--bg) 85%, transparent); }
+html[data-theme="hell"] .einrichtung .logo { background: #101318; }
+h1 { font-size: 32px; font-weight: 800; }
+.karte h2 { font-weight: 750; }
+#leiste { grid-template-columns: repeat(5, 1fr); }
+#leiste button { font-size: 10.5px; }
+
+/* ---------- Heute ---------- */
+.gruss { font-size: 15px; color: var(--leise); margin: 0; }
+.kacheln.drei { grid-template-columns: repeat(3, 1fr); }
+.kachel.gross-k { align-items: flex-start; text-align: left; padding: 10px 12px; background: var(--flaeche); }
+html[data-theme="hell"] .kachel.gross-k { box-shadow: 0 1px 2px rgba(16, 19, 24, .04), 0 6px 20px rgba(16, 19, 24, .05); }
+.kachel.gross-k strong { font-size: 22px; color: var(--text); font-weight: 800; }
+.wochenpunkte { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; text-align: center; }
+.tagpunkt { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--leise); }
+.tagpunkt .p { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--flaeche2); color: var(--leise); }
+.tagpunkt.geplant .p { box-shadow: inset 0 0 0 2px var(--linie); }
+.tagpunkt.heute .p { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
+.tagpunkt.erledigt .p { background: var(--neon); color: #fff; box-shadow: none; }
+.fortschritt { height: 8px; background: var(--flaeche2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+.fortschritt > div { height: 100%; background: var(--neon); border-radius: 99px; }
+.muskelchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.muskelchips span { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: var(--flaeche2); color: var(--text); }
+
+/* ---------- Statistik ---------- */
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--flaeche2); border-radius: 12px; padding: 3px; gap: 2px; margin: 4px 0 8px; }
+html[data-theme="hell"] .segment { background: #e6e8ee; }
+.segment button { border: none; background: transparent; min-height: 36px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--leise); }
+.segment button.an { background: var(--flaeche); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.saeulen { display: flex; align-items: flex-end; gap: 4px; height: 120px; margin-top: 8px; }
+.saeule { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; min-width: 0; }
+.saeule .b { width: 100%; max-width: 22px; background: color-mix(in srgb, var(--neon) 45%, var(--flaeche2)); border-radius: 4px 4px 0 0; min-height: 2px; }
+.saeule.letzte .b { background: var(--neon); }
+.saeule .l { font-size: 9.5px; color: var(--leise); white-space: nowrap; }
+.erholung { list-style: none; padding: 0; margin: 4px 0 0; }
+.erholung li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid var(--linie); gap: 8px; }
+.erholung li:first-child { border-top: none; }
+.ampel { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+.ampel.bereit { background: color-mix(in srgb, #16c060 18%, transparent); color: #0f9a4c; }
+.ampel.erholt { background: color-mix(in srgb, #f59e0b 20%, transparent); color: #c27803; }
+.ampel.muede { background: color-mix(in srgb, #e5484d 16%, transparent); color: #d0353a; }
+.ampel.leer { background: var(--flaeche2); color: var(--leise); }
+.kalender { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-top: 8px; }
+.kalender .kopfzeile { font-size: 11px; color: var(--leise); }
+.kalender .tag { aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; font-size: 13px; background: var(--flaeche2); position: relative; }
+.kalender .tag.leer { background: transparent; }
+.kalender .tag.trainiert { background: var(--neon); color: #fff; font-weight: 700; }
+.kalender .tag.heute { box-shadow: inset 0 0 0 2px var(--text); }
+
+/* ---------- Training-Extras ---------- */
+.vorschlag { font-size: 13px; color: #0b8a5f; background: color-mix(in srgb, var(--neon) 14%, transparent); border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+html[data-theme="dunkel"] .vorschlag { color: var(--neon); }
+.werkzeuge { display: flex; gap: 6px; margin-top: 4px; }
+.werkzeuge .knopf { margin-top: 6px; min-height: 40px; font-size: 14px; }
+.scheibenbox { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: 13px; }
+.scheibe { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 8px; font-weight: 700; font-size: 12px; color: #fff; }
+.erholung li strong { white-space: nowrap; }
+.werkzeuge .knopf { white-space: nowrap; }
+.werkzeuge select { flex: 1; margin: 6px 0 0; }

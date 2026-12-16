@@ -35,7 +35,13 @@ export function zeigeEinrichtung(main, app) {
 /* ---------- Einstellungen ---------- */
 export function zeigeEinstellungen(main, app) {
   const z = app.z;
-  main.append(el('header', { class: 'kopf' }, el('h1', {}, 'Einstellungen')));
+  main.append(el('header', { class: 'kopf' }, el('h1', {}, 'Profil')));
+  const design = el('div', { class: 'segment' }, [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Automatisch']].map(([k, v]) =>
+    el('button', { class: (localStorage.getItem('gym.design') || 'hell') === k ? 'an' : '', onclick: () => {
+      localStorage.setItem('gym.design', k);
+      const d = k === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell') : k;
+      document.documentElement.dataset.theme = d; app.zeige();
+    } }, v)));
 
   // Körper
   const kgw = koerpergewichtAm(z, Date.now());
@@ -55,7 +61,8 @@ export function zeigeEinstellungen(main, app) {
         app.aendern(z => { z.gewichte[datum(Date.now())] = { kg: w, t: Date.now() }; }); toast('Gewicht gespeichert');
       } }, 'Speichern'))),
     el('label', { class: 'reihe' }, el('span', {}, 'Richtwerte'), tab),
-    el('label', { class: 'reihe' }, el('span', {}, 'Pause nach jedem Satz'), pause)));
+    el('label', { class: 'reihe' }, el('span', {}, 'Pause nach jedem Satz'), pause),
+    el('div', { class: 'reihe' }, el('span', {}, 'Design'), design)));
 
   // Plan
   const plan = el('section', { class: 'karte' }, el('h2', {}, 'Trainingsplan'),
@@ -109,7 +116,7 @@ export function zeigeEinstellungen(main, app) {
       } }, 'Speichern'),
       el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
 
-  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.3 · Richtwerte: strengthlevel.com'));
+  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.4 · Richtwerte: strengthlevel.com'));
 }
 
 function tagEditor(app, tag) {

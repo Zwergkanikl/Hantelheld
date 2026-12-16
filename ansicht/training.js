@@ -2,9 +2,9 @@ import { el, kgText, toast, WOCHENTAGE, GERAET_HINWEIS } from './dom.js';
 import { zahl, datum } from '../logik/speicher.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 import { ARTEN, ART_NAME, naechsterTag, laufendesTraining, starteTraining, neuerSatz, hakeAb, aendereSatz,
-  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung } from '../logik/training.js';
+  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung, tauscheUebung, scheiben } from '../logik/training.js';
 import { pauseLesen, pauseStarten, pauseAendern, pauseMelden, pauseStoppen } from '../logik/pause.js';
-import { ABEND, STEIGERUNG } from '../daten/startplan.js';
+import { STEIGERUNG } from '../daten/startplan.js';
 import { feiern } from './feier.js';
 import { stufen } from '../logik/staerke.js';
 
@@ -50,15 +50,6 @@ function zeigeStart(main, app) {
     } }, `${tag.name} starten`));
   main.append(karte);
 
-  const heute = datum(Date.now());
-  const eintrag = z.abend?.[heute];
-  const erledigt = eintrag === true || !!eintrag?.an;
-  main.append(el('section', { class: 'karte' },
-    el('div', { class: 'zeile' }, el('h3', {}, `Jeden Abend: ${ABEND.name}`),
-      el('button', { class: 'haken' + (erledigt ? ' an' : ''), 'aria-pressed': erledigt ? 'true' : 'false', 'aria-label': 'Planks heute erledigt',
-        onclick: () => app.aendern(z => { z.abend = z.abend || {}; z.abend[heute] = { an: !erledigt, t: Date.now() }; }) }, '✓')),
-    el('p', { class: 'leise klein' }, ABEND.text)));
-
   main.append(el('section', { class: 'karte leise klein' }, el('h3', {}, 'Steigerung'),
     el('ul', {}, STEIGERUNG.map(s => el('li', {}, s)))));
 }
@@ -101,8 +92,11 @@ function zeigeLaufend(main, app, tr) {
       el('div', { class: 'zeile' }, el('h2', {}, u?.name || uid), fertig ? el('span', { class: 'marke' }, 'fertig') : null),
       planEintrag?.notiz ? el('p', { class: 'hinweis klein' }, planEintrag.notiz) : null,
       el('p', { class: 'leise klein' }, lm ? 'Letztes Mal: ' + letztesText(lm) : 'Noch keine Werte. Trag Gewicht und Wdh. ein.'),
+      eigene.some(x => x.vorschlag && !x.fertig) ? el('p', { class: 'vorschlag' },
+        `💡 Steigern: ${kgText(eigene.find(x => x.vorschlag).kg)} kg × 8 vorgeschlagen (letztes Mal überall 10 Wdh.)`) : null,
       el('div', { class: 'saetze' }, eigene.map(s => satzZeile(app, s, u))),
-      el('button', { class: 'knopf zart', onclick: () => app.aendern(z => neuerSatz(z, tr.id, uid, 'normal')) }, '+ Satz'));
+      el('button', { class: 'knopf zart', onclick: () => app.aendern(z => neuerSatz(z, tr.id, uid, 'normal')) }, '+ Satz'),
+      werkzeuge(app, tr, uid, u, eigene));
     main.append(karte);
   }
 
@@ -137,12 +131,43 @@ function zeigeLaufend(main, app, tr) {
   tickPause(app, true);
 }
 
+function werkzeuge(app, tr, uid, u, eigene) {
+  const z = app.z;
+  const box = el('div');
+  const knoepfe = el('div', { class: 'werkzeuge' });
+  // Übung tauschen, z. B. wenn das Gerät besetzt ist
+  const tausch = el('select', { class: 'feld klein', 'aria-label': `${u?.name || uid} tauschen` },
+    el('option', { value: '' }, '⇄ Übung tauschen …'),
+    (() => {
+      const gleiche = alleUebungen(z).filter(x => x.id !== uid && u && x.haupt.some(m => u.haupt.includes(m)));
+      const rest = alleUebungen(z).filter(x => x.id !== uid && !gleiche.includes(x));
+      const sortiert = l => l.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(x => el('option', { value: x.id }, x.name));
+      return [el('optgroup', { label: 'Gleiche Muskeln' }, sortiert(gleiche)), el('optgroup', { label: 'Alle' }, sortiert(rest))];
+    })());
+  tausch.addEventListener('change', () => { if (tausch.value) app.aendern(z => tauscheUebung(z, tr.id, uid, tausch.value)); });
+  knoepfe.append(tausch);
+  // Scheibenrechner für die Langhantel
+  if (u?.geraet === 'langhantel') {
+    knoepfe.append(el('button', { class: 'knopf zart', style: 'width:auto;padding:0 14px', onclick: () => {
+      const offen = eigene.find(s => !s.fertig && s.kg > 0) || eigene[eigene.length - 1];
+      const kg = offen?.kg;
+      const p = kg ? scheiben(kg) : null;
+      box.replaceChildren(el('div', { class: 'scheibenbox' },
+        !kg ? 'Trag zuerst ein Gewicht ein.' : !p ? `${kgText(kg)} kg geht mit 20-kg-Stange nicht auf.` :
+          [el('span', { class: 'leise' }, `${kgText(kg)} kg = Stange + pro Seite:`),
+            p.length ? p.map(x => el('span', { class: 'scheibe', style: `background:${SCHEIBENFARBE[x]}` }, kgText(x))) : el('strong', {}, 'nichts')]));
+    } }, '🧮 Scheiben'));
+  }
+  return el('div', {}, knoepfe, box);
+}
+const SCHEIBENFARBE = { 25: '#e5484d', 20: '#3b82f6', 15: '#eab308', 10: '#16a34a', 5: '#6b7280', 2.5: '#111827', 1.25: '#9ca3af' };
+
 function satzZeile(app, s, u) {
   const z = app.z;
   const pr = s.art === 'pr';
   const kgFeld = el('input', { class: 'zahl', inputmode: 'decimal', 'aria-label': `Gewicht (${GERAET_HINWEIS[u?.geraet] || 'kg'})`,
-    placeholder: u?.geraet === 'koerpergewicht' ? '0' : 'kg', value: s.kg == null ? '' : kgText(s.kg) });
-  const wdhFeld = el('input', { class: 'zahl', inputmode: 'numeric', 'aria-label': 'Wiederholungen', placeholder: 'Wdh',
+    placeholder: u?.geraet === 'koerpergewicht' ? '0' : '–', value: s.kg == null ? '' : kgText(s.kg) });
+  const wdhFeld = el('input', { class: 'zahl', inputmode: 'numeric', 'aria-label': 'Wiederholungen', placeholder: '–',
     value: s.wdh == null ? '' : String(s.wdh), hidden: pr });
 
   const lies = () => ({ kg: kgFeld.value.trim() === '' ? null : zahl(kgFeld.value), wdh: wdhFeld.value.trim() === '' ? null : zahl(wdhFeld.value) });
