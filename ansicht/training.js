@@ -166,22 +166,29 @@ function satzZeile(app, s, u) {
   const artKnopf = el('button', { class: `art art-${s.art}`, 'aria-label': `Satzart ${ART_NAME[s.art]}, tippen zum Wechseln`,
     onclick: () => app.aendern(z => setzeArt(z, s.id, ARTEN[(ARTEN.indexOf(s.art) + 1) % ARTEN.length])) }, ART_NAME[s.art]);
 
+  // Normal und Aufwärmen: abhaken. Failure und PR: kein Haken, der Satz zählt, sobald die Werte drinstehen.
+  const automatisch = s.art === 'failure' || s.art === 'pr';
   let gesperrt = false;
+  const speichereAb = (still = false) => {
+    if (s.fertig || gesperrt) return;
+    if (ungueltig()) { if (!still) toast('Bitte nur Zahlen eintragen, z. B. 52,5'); return; }
+    const w = lies();
+    if (still && (w.kg == null || (!pr && w.wdh == null))) return; // noch nicht fertig eingetragen
+    gesperrt = true;
+    const r = hakeAb(z, s.id, w);
+    if (!r.ok) { gesperrt = false; toast(r.fehler); return; }
+    app.speichern();
+    pauseStarten(z.einstellungen.pauseSek || 120);
+    if (r.neuerBestwert) toast('🏆 Neuer Bestwert!');
+    app.zeige();
+  };
+  if (automatisch && !s.fertig) { kgFeld.addEventListener('change', () => speichereAb(true)); wdhFeld.addEventListener('change', () => speichereAb(true)); }
+
   const haken = el('button', { class: 'haken' + (s.fertig ? ' an' : ''), 'aria-pressed': s.fertig ? 'true' : 'false', 'aria-label': s.fertig ? 'Abgehakt' : 'Satz abhaken',
-    onclick: () => {
-      if (s.fertig || gesperrt) return;
-      if (ungueltig()) { toast('Bitte nur Zahlen eintragen, z. B. 52,5'); return; }
-      gesperrt = true;
-      const r = hakeAb(z, s.id, lies());
-      if (!r.ok) { gesperrt = false; toast(r.fehler); (r.fehler.includes('Wieder') ? wdhFeld : kgFeld).focus(); return; }
-      app.speichern();
-      pauseStarten(z.einstellungen.pauseSek || 120);
-      if (r.neuerBestwert) toast('🏆 Neuer Bestwert!');
-      app.zeige();
-    } }, '✓');
+    onclick: () => speichereAb() }, '✓');
 
   const loeschen = el('button', { class: 'mini leise', 'aria-label': 'Satz löschen', onclick: () => {
-    if (s.fertig && !confirm('Abgehakten Satz löschen?')) return;
+    if (s.fertig && !confirm('Satz löschen?')) return;
     app.aendern(z => loescheSatz(z, s.id));
   } }, '✕');
 
@@ -189,7 +196,7 @@ function satzZeile(app, s, u) {
     artKnopf,
     el('label', { class: 'eingabe' }, kgFeld, el('span', { class: 'einheit' }, u?.geraet === 'koerpergewicht' ? '+kg' : 'kg')),
     pr ? el('span', { class: 'leise klein prwdh' }, '1 Wdh.') : el('label', { class: 'eingabe' }, wdhFeld, el('span', { class: 'einheit' }, 'Wdh')),
-    haken, loeschen);
+    automatisch ? loeschen : haken);
 }
 
 function dauerText(tr) {

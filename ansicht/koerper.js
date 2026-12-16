@@ -45,7 +45,7 @@ export function zeigeKoerper(main, app) {
   const trainiert = Object.entries(st).sort((a, b) => b[1].stufe - a[1].stufe);
   if (trainiert.length) main.append(el('section', { class: 'karte' }, el('h3', {}, 'Alle Stufen'),
     el('ul', { class: 'stufenliste' }, trainiert.map(([m, s]) => el('li', { onclick: () => { gewaehlt = m; app.zeige(); } },
-      el('span', {}, MUSKELN[m]), el('strong', {}, `${s.grob ? '≈ ' : ''}${s.stufe} ${STUFEN[s.stufe]}`))))));
+      el('span', {}, MUSKELN[m]), el('strong', { class: `marke stufe-text${s.stufe}` }, `${s.grob ? '≈ ' : ''}${s.stufe} ${STUFEN[s.stufe]}`))))));
 }
 
 function info(z, m, s, kgw, jetzt) {

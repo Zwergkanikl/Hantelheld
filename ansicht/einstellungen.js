@@ -108,7 +108,7 @@ export function zeigeEinstellungen(main, app) {
       } }, 'Speichern'),
       el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
 
-  main.append(el('p', { class: 'leise klein mitte' }, 'Gym-App 0.1 · Richtwerte: strengthlevel.com'));
+  main.append(el('p', { class: 'leise klein mitte' }, 'Gym-App 0.1.1 · Richtwerte: strengthlevel.com'));
 }
 
 function tagEditor(app, tag) {
