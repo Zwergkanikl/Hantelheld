@@ -1,9 +1,9 @@
 :root {
-  --bg: #0b0d12; --flaeche: #151922; --flaeche2: #1d222d; --linie: #2a3040;
-  --text: #eef1f6; --leise: #9aa3b5; --neon: #3dffa8; --neon-dunkel: #0c3b29;
+  --bg: #1c1f26; --flaeche: #272b34; --flaeche2: #30353f; --linie: #3a404c;
+  --text: #f1f3f7; --leise: #a7afbf; --neon: #34d399; --neon-dunkel: #1d4d3b;
   --gefahr: #ff5d6c; --warn: #ffc24b;
   --s1: #ff5d6c; --s2: #ff9f43; --s3: #ffd93d; --s4: #3dffa8; --s5: #4dc9ff;
-  --leer: #2b303c; --silhouette: #171b23;
+  --leer: #444b59; --silhouette: #2e333d;
   --r: 14px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
@@ -149,7 +149,7 @@ details summary { cursor: pointer; min-height: 32px; padding: 6px 0; }
 .einrichtung .logo { font-size: 44px; width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: var(--neon-dunkel); box-shadow: 0 0 30px -8px var(--neon); }
 
 /* Leiste */
-#leiste { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(11, 13, 18, .94);
+#leiste { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(28, 31, 38, .94);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 #leiste[hidden] { display: none; }
 #leiste button { background: none; border: none; min-height: 58px; font-size: 11px; color: var(--leise); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -201,7 +201,7 @@ details summary { cursor: pointer; min-height: 32px; padding: 6px 0; }
 .legende { max-width: 360px; margin-left: auto; margin-right: auto; }
 
 /* Glückwunsch */
-.feier { position: fixed; inset: 0; z-index: 50; background: rgba(5, 7, 10, .72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+.feier { position: fixed; inset: 0; z-index: 50; background: rgba(20, 22, 28, .72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   display: grid; place-items: center; padding: 20px; animation: einblenden .25s ease-out; transition: opacity .3s; }
 .feier.weg { opacity: 0; }
 .konfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
