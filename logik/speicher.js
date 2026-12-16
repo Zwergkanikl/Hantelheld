@@ -20,6 +20,7 @@ export function neuerZustand() {
     saetze: {},
     trainings: {},
     eigene: {},
+    notizen: {},
     gewichte: {},
     abend: {},
     plan: { tage: structuredClone(STARTPLAN), t: 0 },

@@ -1,5 +1,5 @@
 // Offline-Cache. Löscht nur eigene alte Caches (gym-…), weil Avanti Italiano unter derselben Adresse liegt.
-const CACHE = 'gym-v0.6';
+const CACHE = 'gym-v0.6.1';
 const DATEIEN = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'daten/uebungen.js', 'daten/startplan.js', 'daten/muskelinfos.js', 'daten/bibliothek.js',
   'logik/speicher.js', 'logik/staerke.js', 'logik/training.js', 'logik/uebungen.js', 'logik/pause.js', 'logik/sync.js', 'logik/auswertung.js',

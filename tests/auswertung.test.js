@@ -1,5 +1,7 @@
 import { neuerZustand } from '../logik/speicher.js';
 import { einRM, intensitaet, wochenAuswertung, jahresDaten, montagVon } from '../logik/auswertung.js';
+import { verschiebeUebung, notizVon, setzeNotiz } from '../logik/training.js';
+import { fuehreZusammen } from '../logik/sync.js';
 import { naechsterTag, starteTraining, verbindeSupersatz, loeseSupersatz, supersatzVon, nachSatz, hakeAb } from '../logik/training.js';
 import { sucheUebungen, alleUebungen } from '../logik/uebungen.js';
 import { gleich, nahe, wahr } from './hilfe.js';
@@ -10,6 +12,23 @@ const tr = (z, id, tagId, start) => { z.trainings[id] = { id, tagId, start, ende
 const s = (z, id, trainingId, uebungId, art, kg, wdh, extra = {}) => { z.saetze[id] = { id, trainingId, uebungId, art, kg, wdh, fertig: true, t: 1, geloescht: false, nr: 1, ...extra }; };
 
 export const tests = [
+  ['Reihenfolge im Training ändern, nächstes Training startet wieder im Original', () => {
+    const z = neuerZustand(); const t = starteTraining(z, 'push', MI);
+    const orig = [...t.uebungen];
+    wahr(verschiebeUebung(z, t.id, orig[2], -1, MI));
+    gleich(z.trainings[t.id].uebungen.slice(0, 3), [orig[0], orig[2], orig[1]]);
+    gleich(verschiebeUebung(z, t.id, orig[0], -1, MI), false);
+    gleich(z.plan.tage[0].uebungen.map(e => e.id), orig);
+    gleich(starteTraining(z, 'push', MI + 1).uebungen, orig);
+  }],
+  ['Notizen pro Übung, leer löscht, Sync übernimmt die neuere', () => {
+    const z = neuerZustand();
+    gleich(notizVon(z, 'dips'), '');
+    setzeNotiz(z, 'dips', '  Griff eng  ', 5); gleich(notizVon(z, 'dips'), 'Griff eng');
+    const w = neuerZustand(); setzeNotiz(w, 'dips', 'Gürtel mitnehmen', 9);
+    gleich(notizVon(fuehreZusammen(z, w), 'dips'), 'Gürtel mitnehmen');
+    setzeNotiz(z, 'dips', '', 10); gleich(notizVon(z, 'dips'), '');
+  }],
   ['Übungsliste: über 200, eindeutig, Suche mit Umlauten', () => {
     const l = alleUebungen({});
     wahr(l.length >= 200, 'zu wenige: ' + l.length);

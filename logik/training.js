@@ -271,3 +271,26 @@ export function nachSatz(z, satzId) {
   const weiter = gruppe.slice(i + 1).find(offen);
   return weiter ? { pause: false, weiter } : { pause: true, weiter: null };
 }
+
+/* ---------- Reihenfolge im laufenden Training (der Plan bleibt, wie er ist) ---------- */
+export function verschiebeUebung(z, trainingId, uid, richtung, jetzt = Date.now()) {
+  const tr = z.trainings[trainingId];
+  const l = tr?.uebungen;
+  const i = l ? l.indexOf(uid) : -1;
+  const j = i + richtung;
+  if (i < 0 || j < 0 || j >= l.length) return false;
+  [l[i], l[j]] = [l[j], l[i]];
+  tr.t = jetzt;
+  return true;
+}
+
+/* ---------- Notizen pro Übung (bleiben über alle Trainings) ---------- */
+export function notizVon(z, uid) {
+  const n = z.notizen?.[uid];
+  return n && !n.geloescht && n.text ? n.text : '';
+}
+export function setzeNotiz(z, uid, text, jetzt = Date.now()) {
+  z.notizen = z.notizen || {};
+  const t = String(text || '').trim().slice(0, 500);
+  z.notizen[uid] = { text: t, geloescht: !t, t: jetzt };
+}

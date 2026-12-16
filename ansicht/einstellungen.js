@@ -123,7 +123,7 @@ export function zeigeEinstellungen(main, app) {
       } }, 'Speichern'),
       el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
 
-  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.6 · Richtwerte: strengthlevel.com'));
+  main.append(el('p', { class: 'leise klein mitte' }, 'Hantelheld 0.6.1 · Richtwerte: strengthlevel.com'));
 }
 
 function tagEditor(app, tag) {

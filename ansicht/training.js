@@ -3,7 +3,7 @@ import { zahl, datum } from '../logik/speicher.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 import { ARTEN, ART_NAME, naechsterTag, laufendesTraining, starteTraining, neuerSatz, hakeAb, aendereSatz,
   setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung, tauscheUebung, scheiben,
-  supersatzVon, verbindeSupersatz, loeseSupersatz, nachSatz } from '../logik/training.js';
+  supersatzVon, verbindeSupersatz, loeseSupersatz, nachSatz, verschiebeUebung, notizVon, setzeNotiz } from '../logik/training.js';
 import { waehleUebung } from './suche.js';
 import { pauseLesen, pauseStarten, pauseAendern, pauseMelden, pauseStoppen } from '../logik/pause.js';
 import { STEIGERUNG } from '../daten/startplan.js';
@@ -46,6 +46,7 @@ function zeigeStart(main, app) {
       return el('li', {},
         el('div', { class: 'name' }, u?.name || e.id, e.supersatz ? el('span', { class: 'ss-marke' }, ' 🔗 Supersatz mit nächster') : null),
         el('div', { class: 'leise klein' }, saetzeText(e), e.notiz ? ` · ${e.notiz}` : ''),
+        notizVon(z, e.id) ? el('div', { class: 'notiz klein' }, '📝 ' + notizVon(z, e.id)) : null,
         lm ? el('div', { class: 'leise klein' }, 'Letztes Mal: ' + letztesText(lm)) : null);
     })),
     el('button', { class: 'knopf haupt', onclick: () => {
@@ -93,8 +94,14 @@ function zeigeLaufend(main, app, tr) {
     const lm = letztesMal(z, uid, tr.id);
     const fertig = eigene.length > 0 && eigene.every(s => s.fertig);
     const karte = el('section', { class: 'karte uebung' + (fertig ? ' erledigt' : '') },
-      el('div', { class: 'zeile' }, el('h2', {}, u?.name || uid), fertig ? el('span', { class: 'marke' }, 'fertig') : null),
+      el('div', { class: 'zeile kopfzeile' }, el('h2', {}, u?.name || uid),
+        el('div', { class: 'zeile eng' }, fertig ? el('span', { class: 'marke' }, 'fertig') : null,
+          el('button', { class: 'mini', 'aria-label': `${u?.name || uid} nach oben`, disabled: ids.indexOf(uid) === 0 ? true : null,
+            onclick: () => { app.aendern(z => verschiebeUebung(z, tr.id, uid, -1)); document.getElementById('u-' + uid)?.scrollIntoView({ block: 'center' }); } }, '↑'),
+          el('button', { class: 'mini', 'aria-label': `${u?.name || uid} nach unten`, disabled: ids.indexOf(uid) === ids.length - 1 ? true : null,
+            onclick: () => { app.aendern(z => verschiebeUebung(z, tr.id, uid, 1)); document.getElementById('u-' + uid)?.scrollIntoView({ block: 'center' }); } }, '↓'))),
       planEintrag?.notiz ? el('p', { class: 'hinweis klein' }, planEintrag.notiz) : null,
+      notizVon(z, uid) ? el('p', { class: 'notiz klein' }, '📝 ' + notizVon(z, uid)) : null,
       el('p', { class: 'leise klein' }, lm ? 'Letztes Mal: ' + letztesText(lm) : 'Noch keine Werte. Trag Gewicht und Wdh. ein.'),
       eigene.some(x => x.vorschlag && !x.fertig) ? el('p', { class: 'vorschlag' },
         `💡 Steigern: ${kgText(eigene.find(x => x.vorschlag).kg)} kg × 8 vorgeschlagen (letztes Mal überall 10 Wdh.)`) : null,
@@ -140,6 +147,16 @@ function werkzeuge(app, tr, uid, u, eigene, ids) {
   // Übung tauschen, z. B. wenn das Gerät besetzt ist
   knoepfe.append(el('button', { class: 'knopf zart klein-knopf', 'aria-label': `${u?.name || uid} tauschen`,
     onclick: () => waehleUebung(app, { titel: `${u?.name || 'Übung'} tauschen`, ohne: [uid], passendZu: u }, neu => app.aendern(z => tauscheUebung(z, tr.id, uid, neu))) }, '⇄ Tauschen'));
+  // Eigene Notiz zur Übung, bleibt für alle Trainings
+  knoepfe.append(el('button', { class: 'knopf zart klein-knopf', onclick: () => {
+    if (box.querySelector('textarea')) { box.replaceChildren(); return; }
+    const feld = el('textarea', { class: 'feld notizfeld', rows: 3, maxlength: 500, placeholder: 'z. B. Sitz auf Stufe 4, Griff eng, Gürtel …', 'aria-label': `Notiz zu ${u?.name || uid}` });
+    feld.value = notizVon(app.z, uid);
+    const sichern = () => { if (feld.value.trim() !== notizVon(app.z, uid)) app.aendern(z => setzeNotiz(z, uid, feld.value)); };
+    box.replaceChildren(feld, el('button', { class: 'knopf zart klein-knopf', onclick: sichern }, 'Notiz speichern'));
+    feld.addEventListener('change', sichern);
+    feld.focus();
+  } }, notizVon(app.z, uid) ? '📝 Notiz ändern' : '📝 Notiz'));
   // Supersatz mit der nächsten Übung
   const i = ids.indexOf(uid);
   const imSupersatz = supersatzVon(tr, uid).length > 0;

@@ -387,3 +387,8 @@ html:not([data-theme="hell"]) .blatt-innen { background: rgba(24, 28, 36, .92); 
 .planzeile .zeile.eng { flex-wrap: nowrap; gap: 4px; }
 .planzeile .mini { min-width: 36px; min-height: 40px; padding: 0; flex: none; }
 .planzeile .eingabe.klein { flex: 1 1 0; min-width: 0; }
+.notiz { background: color-mix(in srgb, var(--warn) 14%, transparent); border-radius: 10px; padding: 6px 10px; margin: 6px 0; white-space: pre-wrap; }
+.notizfeld { width: 100%; min-height: 72px; resize: vertical; font: inherit; margin-top: 8px; }
+.kopfzeile { align-items: flex-start; }
+.kopfzeile .zeile.eng { gap: 4px; flex: none; }
+.kopfzeile .mini { min-width: 38px; min-height: 38px; }

@@ -26,6 +26,7 @@ export function fuehreZusammen(a, b) {
     saetze: karte(a.saetze, b.saetze),
     trainings: karte(a.trainings, b.trainings),
     eigene: karte(a.eigene, b.eigene),
+    notizen: karte(a.notizen, b.notizen),
     gewichte: karte(a.gewichte, b.gewichte),
     abend: abend(a.abend, b.abend),
     plan: neuer(a.plan, b.plan),
