@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Gym-App Tests</title>
+<style>body{font:14px system-ui;background:#111;color:#ddd;padding:16px}.f{color:#ff6b6b}.o{color:#5f5}</style></head>
+<body><h1 id="summe">läuft …</h1><pre id="log"></pre>
+<script type="module">
+const dateien = ['speicher', 'staerke', 'training', 'figur', 'verlauf'];
+let ok = 0, fehler = 0; const log = document.getElementById('log');
+const zeile = (t, k) => { const s = document.createElement('div'); s.className = k; s.textContent = t; log.append(s); };
+for (const d of dateien) {
+  let mod;
+  try { mod = await import(`./tests/${d}.test.js`); }
+  catch (e) { fehler++; zeile(`✗ ${d}: Laden fehlgeschlagen: ${e.message}`, 'f'); continue; }
+  for (const [name, fn] of mod.tests) {
+    try { localStorage.clear(); await fn(); ok++; zeile(`✓ ${d}: ${name}`, 'o'); }
+    catch (e) { fehler++; zeile(`✗ ${d}: ${name}: ${e.message}`, 'f'); }
+  }
+}
+document.getElementById('summe').textContent = `${ok} ok, ${fehler} Fehler`;
+document.title = `${ok} ok, ${fehler} Fehler`;
+</script></body></html>

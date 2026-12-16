@@ -86,4 +86,9 @@ export const UEBUNGEN = [
   {"id": "plank", "name": "Plank", "geraet": "koerpergewicht", "haupt": ["bauch"], "hilfe": ["bauch_schraeg"], "massstab": null, "grob": false, "mann": null, "frau": null, "quelle": null},
   {"id": "seitstuetz", "name": "Seitstütz", "geraet": "koerpergewicht", "haupt": ["bauch_schraeg"], "hilfe": ["gesaess_seite"], "massstab": null, "grob": false, "mann": null, "frau": null, "quelle": null},
   {"id": "tibialis-raises", "name": "Tibialis Raises", "geraet": "koerpergewicht", "haupt": ["schienbein"], "hilfe": [], "massstab": null, "grob": false, "mann": null, "frau": null, "quelle": null},
+  // Ergänzt für Pauls Trainingsplan (Dezember 2026):
+  {"id": "rudern-eng", "name": "Rudern eng (Kabel)", "geraet": "kabel", "haupt": ["latissimus", "ruecken_mitte"], "hilfe": ["schulter_hinten", "bizeps"], "massstab": "gewicht", "grob": true, "mann": [0.5, 0.75, 1.0, 1.5, 1.75], "frau": [0.35, 0.5, 0.75, 1.0, 1.3], "quelle": "seated-cable-row"},
+  {"id": "rudern-breit", "name": "Rudern breit (Kabel)", "geraet": "kabel", "haupt": ["ruecken_mitte", "latissimus"], "hilfe": ["schulter_hinten", "bizeps"], "massstab": "gewicht", "grob": true, "mann": [0.5, 0.75, 1.0, 1.5, 1.75], "frau": [0.35, 0.5, 0.75, 1.0, 1.3], "quelle": "seated-cable-row"},
+  {"id": "ueberzuege-kabel", "name": "Überzüge am Kabel", "geraet": "kabel", "haupt": ["latissimus"], "hilfe": ["trizeps", "brust"], "massstab": null, "grob": false, "mann": null, "frau": null, "quelle": null},
+  {"id": "beinpresse-einbeinig", "name": "Einbeinige Beinpresse (Füße hoch)", "geraet": "maschine", "haupt": ["gesaess"], "hilfe": ["beinbeuger", "quadrizeps"], "massstab": null, "grob": false, "mann": null, "frau": null, "quelle": null},
 ];
