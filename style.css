@@ -297,3 +297,38 @@ html[data-theme="dunkel"] .vorschlag { color: var(--neon); }
 .werkzeuge .knopf { white-space: nowrap; }
 .werkzeuge select { flex: 1; margin: 6px 0 0; }
 .figuren { align-items: start; }
+
+/* ---------- Dunkles Design: Glas (0.5) ---------- */
+html:not([data-theme="hell"]) {
+  --bg: #12151b; --flaeche: rgba(255, 255, 255, .06); --flaeche2: rgba(255, 255, 255, .09); --linie: rgba(255, 255, 255, .1);
+  --text: #f2f5f9; --leise: #9ea8b8; --neon: #5ab4e5; --neon-dunkel: rgba(90, 180, 229, .16);
+  --leer: rgba(255, 255, 255, .14); --silhouette: rgba(255, 255, 255, .07);
+}
+html:not([data-theme="hell"]) body {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(58, 120, 190, .28), transparent 60%),
+    radial-gradient(100% 50% at 100% 100%, rgba(40, 150, 160, .18), transparent 60%),
+    #12151b;
+  background-attachment: fixed;
+}
+html:not([data-theme="hell"]) .karte {
+  background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .09); border-radius: 20px;
+  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html:not([data-theme="hell"]) .karte.gross { border-color: rgba(90, 180, 229, .35); box-shadow: 0 8px 28px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .08); }
+html:not([data-theme="hell"]) .knopf.haupt,
+html:not([data-theme="hell"]) .chip.an,
+html:not([data-theme="hell"]) .haken.an { color: #071a28; box-shadow: none; }
+html:not([data-theme="hell"]) .pause { background: rgba(30, 36, 46, .7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: none; }
+html:not([data-theme="hell"]) .kopf.klebt { background: linear-gradient(rgba(18, 21, 27, .85) 80%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+html:not([data-theme="hell"]) .toast { background: rgba(30, 36, 46, .85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+
+/* Schwebende Glas-Leiste (beide Designs) */
+body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+#leiste { left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); padding-bottom: 0; max-width: 540px; margin: 0 auto;
+  border-radius: 28px; border: 1px solid var(--linie); overflow: hidden;
+  backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); }
+html:not([data-theme="hell"]) #leiste { background: rgba(28, 33, 42, .68); border-color: rgba(255, 255, 255, .12); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+html[data-theme="hell"] #leiste { background: rgba(255, 255, 255, .72); box-shadow: 0 10px 30px rgba(16, 19, 24, .12); }
+.toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
