@@ -1,4 +1,4 @@
-import { maximum, stufeVonSatz, stufen, koerpergewichtAm } from '../logik/staerke.js';
+import { maximum, stufeVonSatz, stufen, koerpergewichtAm, rangVon, RAENGE } from '../logik/staerke.js';
 import { UEBUNGEN } from '../daten/uebungen.js';
 import { neuerZustand } from '../logik/speicher.js';
 import { gleich, nahe } from './hilfe.js';
@@ -49,5 +49,22 @@ export const tests = [
     gleich(koerpergewichtAm(z, Date.UTC(2026, 11, 10)), 72);
     gleich(koerpergewichtAm(z, Date.UTC(2026, 10, 10)), 70);
     gleich(koerpergewichtAm(z, Date.UTC(2026, 0, 10)), 70);
+  }],
+
+  ['Ränge 1 bis 10', () => {
+    const g = [0.5, 1.0, 1.25, 1.5, 2.0];
+    gleich(RAENGE.length, 11);
+    gleich(rangVon(0.3, g).rang, 1); gleich(rangVon(0.3, g).naechste, 0.5);
+    gleich(rangVon(0.5, g).rang, 2); gleich(rangVon(0.74, g).rang, 2); gleich(rangVon(0.75, g).rang, 3);
+    gleich(rangVon(1.0, g).rang, 4); gleich(rangVon(1.2, g).rang, 5);
+    gleich(rangVon(1.5, g).rang, 8); gleich(rangVon(1.8, g).rang, 9); gleich(rangVon(1.8, g).naechste, 2.0);
+    gleich(rangVon(2.5, g).rang, 10); gleich(rangVon(2.5, g).naechste, null);
+  }],
+  ['stufen liefert Rang', () => {
+    const jetzt = Date.UTC(2026, 11, 16, 12);
+    const z = neuerZustand(); z.einstellungen.tabelle = 'mann'; z.gewichte['2026-01-01'] = { kg: 80, t: 1 };
+    z.trainings.neu = { id: 'neu', tagId: 'push', start: jetzt - TAG, ende: jetzt - TAG, t: 1, geloescht: false };
+    z.saetze.b = { ...satz(100, 1), id: 'b', trainingId: 'neu', uebungId: 'bankdruecken' };
+    gleich(stufen(z, jetzt).brust.rang, 6);
   }],
 ];

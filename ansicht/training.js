@@ -2,9 +2,11 @@ import { el, kgText, toast, WOCHENTAGE, GERAET_HINWEIS } from './dom.js';
 import { zahl, datum } from '../logik/speicher.js';
 import { uebung, alleUebungen } from '../logik/uebungen.js';
 import { ARTEN, ART_NAME, naechsterTag, laufendesTraining, starteTraining, neuerSatz, hakeAb, aendereSatz,
-  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe } from '../logik/training.js';
+  setzeArt, loescheSatz, beendeTraining, letztesMal, pruefe, bestwert, leistung } from '../logik/training.js';
 import { pauseLesen, pauseStarten, pauseAendern, pauseMelden, pauseStoppen } from '../logik/pause.js';
 import { ABEND, STEIGERUNG } from '../daten/startplan.js';
+import { feiern } from './feier.js';
+import { stufen } from '../logik/staerke.js';
 
 let gewaehlterTag = null;
 let letztesFertig = null;
@@ -175,12 +177,21 @@ function satzZeile(app, s, u) {
     const w = lies();
     if (still && (w.kg == null || (!pr && w.wdh == null))) return; // noch nicht fertig eingetragen
     gesperrt = true;
+    const vorBest = bestwert(z, s.uebungId);
+    const vorRang = stufen(z, Date.now());
     const r = hakeAb(z, s.id, w);
     if (!r.ok) { gesperrt = false; toast(r.fehler); return; }
     app.speichern();
     pauseStarten(z.einstellungen.pauseSek || 120);
-    if (r.neuerBestwert) toast('🏆 Neuer Bestwert!');
     app.zeige();
+    const nachRang = stufen(z, Date.now());
+    const aufstiege = Object.keys(nachRang).filter(m => vorRang[m] && nachRang[m].rang > vorRang[m].rang)
+      .map(m => ({ muskel: m, alt: vorRang[m].rang, neu: nachRang[m].rang }));
+    if (r.neuerBestwert || aufstiege.length) {
+      const wdhMass = u?.massstab === 'wiederholungen' || (u?.geraet === 'koerpergewicht' && !(s.kg > 0) && !koerpergewichtBekannt(z));
+      feiern({ aufstiege, bestwert: r.neuerBestwert ? { name: u?.name || s.uebungId, kg: s.kg, wdh: s.wdh,
+        plus: leistung(z, s) - vorBest, einheit: wdhMass ? 'Wdh.' : 'kg' } : null });
+    }
   };
   if (automatisch && !s.fertig) { kgFeld.addEventListener('change', () => speichereAb(true)); wdhFeld.addEventListener('change', () => speichereAb(true)); }
 
@@ -198,6 +209,8 @@ function satzZeile(app, s, u) {
     pr ? el('span', { class: 'leise klein prwdh' }, '1 Wdh.') : el('label', { class: 'eingabe' }, wdhFeld, el('span', { class: 'einheit' }, 'Wdh')),
     automatisch ? loeschen : haken);
 }
+
+const koerpergewichtBekannt = z => Object.keys(z.gewichte || {}).length > 0;
 
 function dauerText(tr) {
   const min = Math.max(0, Math.floor((Date.now() - tr.start) / 60000));

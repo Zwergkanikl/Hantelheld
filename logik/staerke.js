@@ -3,6 +3,17 @@ import { datum } from './speicher.js';
 
 const TAG = 86400000;
 
+/** Zehn Ränge. Jede Stufe aus den Richtwerten wird in zwei Ränge geteilt, darunter gibt es Eisen. */
+export const RAENGE = ['', 'Eisen', 'Bronze', 'Silber', 'Gold', 'Platin', 'Smaragd', 'Diamant', 'Meister', 'Großmeister', 'Legende'];
+
+export function rangVon(wert, g) {
+  // Grenzen: g0, Mitte(g0,g1), g1, Mitte(g1,g2), … , g4
+  const stufen = [];
+  for (let i = 0; i < 5; i++) { stufen.push(g[i]); if (i < 4) stufen.push((g[i] + g[i + 1]) / 2); }
+  const erreicht = stufen.filter(x => wert >= x - 1e-9).length; // 0 … 9
+  return { rang: erreicht + 1, naechste: erreicht < 9 ? stufen[erreicht] : null };
+}
+
 /** Geschätztes Maximum für eine Wiederholung. Über 12 Wdh. zu ungenau: null. */
 export function maximum(kg, wdh) {
   if (typeof kg !== 'number' || typeof wdh !== 'number' || wdh < 1 || wdh > 12) return null;
@@ -37,7 +48,8 @@ export function stufeVonSatz(satz, ueb, koerperKg, tabelle) {
   if (typeof wert !== 'number' || !(wert > 0)) return null;
   let stufe = grenzen.filter(g => wert >= g - 1e-9).length;
   stufe = Math.max(1, stufe);
-  return { stufe, wert, naechste: stufe < 5 ? grenzen[stufe] : null };
+  const r = rangVon(wert, grenzen);
+  return { stufe, wert, naechste: stufe < 5 ? grenzen[stufe] : null, rang: r.rang, naechsterRang: r.naechste };
 }
 
 export function koerpergewichtAm(z, ms) {
@@ -61,11 +73,10 @@ export function stufen(z, jetzt) {
     if (!r) continue;
     for (const m of u.haupt) {
       const alt = erg[m];
-      const besser = !alt || r.stufe > alt.stufe ||
-        (r.stufe === alt.stufe && alt.grob && !u.grob) ||
-        (r.stufe === alt.stufe && alt.grob === !!u.grob && alt.uebungId === u.id && r.wert > alt.wert) ||
-        (r.stufe === alt.stufe && alt.grob === !!u.grob && alt.uebungId !== u.id && r.wert / (r.naechste || r.wert) > alt.wert / (alt.naechste || alt.wert));
-      if (besser) erg[m] = { stufe: r.stufe, uebungId: u.id, grob: !!u.grob, naechste: r.naechste, wert: r.wert, satzId: s.id };
+      const besser = !alt || r.rang > alt.rang ||
+        (r.rang === alt.rang && alt.grob && !u.grob) ||
+        (r.rang === alt.rang && alt.grob === !!u.grob && r.wert / (r.naechsterRang || r.wert) > alt.wert / (alt.naechsterRang || alt.wert));
+      if (besser) erg[m] = { stufe: r.stufe, rang: r.rang, uebungId: u.id, grob: !!u.grob, naechste: r.naechste, naechsterRang: r.naechsterRang, wert: r.wert, satzId: s.id };
     }
   }
   return erg;
