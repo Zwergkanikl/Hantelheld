@@ -1,0 +1,156 @@
+import { el, kgText, toast, WOCHENTAGE, GERAET_HINWEIS } from './dom.js';
+import { zahl, datum, neueId, neuerZustand } from '../logik/speicher.js';
+import { uebung, alleUebungen } from '../logik/uebungen.js';
+import { koerpergewichtAm } from '../logik/staerke.js';
+import { MUSKELN } from '../daten/uebungen.js';
+import { STARTPLAN } from '../daten/startplan.js';
+
+let offenerTag = null;
+
+/* ---------- Erster Start ---------- */
+export function zeigeEinrichtung(main, app) {
+  let tabelle = 'mann';
+  const kg = el('input', { class: 'feld', inputmode: 'decimal', placeholder: 'z. B. 72,5', 'aria-label': 'Körpergewicht in kg' });
+  const knopf = (wert, text) => el('button', { class: 'chip' + (tabelle === wert ? ' an' : ''), onclick: e => {
+    tabelle = wert; for (const b of e.target.parentNode.children) b.classList.toggle('an', b === e.target);
+  } }, text);
+  main.append(el('section', { class: 'einrichtung' },
+    el('div', { class: 'logo' }, '⚡'),
+    el('h1', {}, 'Willkommen'),
+    el('p', { class: 'leise' }, 'Dein Trainingsplan (Push, Pull, Arme, Beine, Brust/Rücken) ist schon drin. Zwei kurze Fragen für das Körperbild:'),
+    el('h3', {}, 'Welche Richtwerte?'),
+    el('div', { class: 'chips' }, knopf('mann', 'Männer'), knopf('frau', 'Frauen')),
+    el('h3', {}, 'Körpergewicht (kg)'), kg,
+    el('button', { class: 'knopf haupt', onclick: () => {
+      const w = zahl(kg.value);
+      if (kg.value.trim() && !(w > 20 && w < 300)) { toast('Bitte ein Gewicht zwischen 20 und 300 kg'); return; }
+      app.aendern(z => {
+        z.einstellungen.tabelle = tabelle; z.einstellungen.eingerichtet = true; z.einstellungen.t = Date.now();
+        if (w) z.gewichte[datum(Date.now())] = { kg: w, t: Date.now() };
+      });
+    } }, 'Los geht’s'),
+    el('button', { class: 'knopf zart', onclick: () => app.aendern(z => { z.einstellungen.eingerichtet = true; }) }, 'Überspringen')));
+}
+
+/* ---------- Einstellungen ---------- */
+export function zeigeEinstellungen(main, app) {
+  const z = app.z;
+  main.append(el('header', { class: 'kopf' }, el('h1', {}, 'Einstellungen')));
+
+  // Körper
+  const kgw = koerpergewichtAm(z, Date.now());
+  const kg = el('input', { class: 'feld', inputmode: 'decimal', value: kgw ? kgText(kgw) : '', placeholder: 'kg', 'aria-label': 'Körpergewicht in kg' });
+  const tab = el('select', { class: 'feld', 'aria-label': 'Richtwert-Tabelle' },
+    el('option', { value: '' }, 'keine'), el('option', { value: 'mann', selected: z.einstellungen.tabelle === 'mann' ? true : null }, 'Männer'),
+    el('option', { value: 'frau', selected: z.einstellungen.tabelle === 'frau' ? true : null }, 'Frauen'));
+  tab.addEventListener('change', () => app.aendern(z => { z.einstellungen.tabelle = tab.value || null; z.einstellungen.t = Date.now(); }));
+  const pause = el('select', { class: 'feld', 'aria-label': 'Pausenlänge' },
+    [60, 90, 120, 150, 180, 240, 300].map(s => el('option', { value: s, selected: z.einstellungen.pauseSek === s ? true : null }, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} Min.`)));
+  pause.addEventListener('change', () => app.aendern(z => { z.einstellungen.pauseSek = Number(pause.value); z.einstellungen.t = Date.now(); }));
+  main.append(el('section', { class: 'karte' }, el('h2', {}, 'Du'),
+    el('label', { class: 'reihe' }, el('span', {}, 'Körpergewicht'), el('div', { class: 'zeile eng' }, kg,
+      el('button', { class: 'knopf zart klein', onclick: () => {
+        const w = zahl(kg.value);
+        if (!(w > 20 && w < 300)) { toast('Bitte ein Gewicht zwischen 20 und 300 kg'); return; }
+        app.aendern(z => { z.gewichte[datum(Date.now())] = { kg: w, t: Date.now() }; }); toast('Gewicht gespeichert');
+      } }, 'Speichern'))),
+    el('label', { class: 'reihe' }, el('span', {}, 'Richtwerte'), tab),
+    el('label', { class: 'reihe' }, el('span', {}, 'Pause nach jedem Satz'), pause)));
+
+  // Plan
+  const plan = el('section', { class: 'karte' }, el('h2', {}, 'Trainingsplan'),
+    el('p', { class: 'leise klein' }, 'Aus deinem Vault übernommen. Änderungen gelten ab dem nächsten Training.'));
+  for (const tag of z.plan.tage) plan.append(tagEditor(app, tag));
+  plan.append(el('button', { class: 'knopf zart klein', onclick: () => {
+    if (!confirm('Plan auf den Trainingsplan aus dem Vault zurücksetzen? Deine Trainings bleiben erhalten.')) return;
+    app.aendern(z => { z.plan = { tage: structuredClone(STARTPLAN), t: Date.now() }; });
+  } }, 'Plan zurücksetzen'));
+  main.append(plan);
+
+  // Eigene Übung
+  const name = el('input', { class: 'feld', placeholder: 'Name der Übung', 'aria-label': 'Name der eigenen Übung' });
+  const geraet = el('select', { class: 'feld', 'aria-label': 'Gerät' }, Object.entries({ maschine: 'Maschine', kabel: 'Kabel', kurzhantel: 'Kurzhantel', langhantel: 'Langhantel', koerpergewicht: 'Körpergewicht' }).map(([k, v]) => el('option', { value: k }, v)));
+  const muskeln = el('div', { class: 'muskelwahl' }, Object.entries(MUSKELN).map(([k, v]) => el('label', { class: 'klein' }, el('input', { type: 'checkbox', value: k }), v)));
+  main.append(el('section', { class: 'karte' }, el('details', {}, el('summary', {}, el('strong', {}, 'Eigene Übung anlegen')),
+    name, geraet, el('p', { class: 'klein leise' }, 'Hauptmuskeln:'), muskeln,
+    el('p', { class: 'klein leise' }, 'Eigene Übungen bekommen einen Verlauf, aber keine Stufe (kein Richtwert).'),
+    el('button', { class: 'knopf zart', onclick: () => {
+      const n = name.value.trim();
+      const haupt = [...muskeln.querySelectorAll('input:checked')].map(i => i.value);
+      if (!n) { toast('Name fehlt'); return; }
+      if (!haupt.length) { toast('Mindestens einen Hauptmuskel wählen'); return; }
+      const id = 'eigen-' + neueId();
+      app.aendern(z => { z.eigene[id] = { id, name: n, geraet: geraet.value, haupt, hilfe: [], massstab: null, grob: false, eigen: true, t: Date.now() }; });
+      toast(`„${n}“ angelegt`);
+    } }, 'Anlegen'))));
+
+  // Sicherung
+  const datei = el('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  datei.addEventListener('change', async () => {
+    const f = datei.files[0]; if (!f) return;
+    try {
+      const neu = JSON.parse(await f.text());
+      if (!neu?.plan?.tage || !neu.saetze) throw new Error();
+      const n = Object.values(neu.trainings || {}).filter(t => !t.geloescht).length;
+      if (!confirm(`Sicherung mit ${n} Trainings laden? Der jetzige Stand wird ersetzt.`)) return;
+      app.aendern(z => { Object.keys(z).forEach(k => delete z[k]); Object.assign(z, neuerZustand(), neu); });
+      toast('Sicherung geladen');
+    } catch { toast('Das ist keine gültige Sicherung'); }
+    datei.value = '';
+  });
+  main.append(el('section', { class: 'karte' }, el('h2', {}, 'Sicherung'),
+    el('p', { class: 'leise klein' }, 'Alles liegt auf diesem Gerät. Sync zwischen iPhone, iPad und PC kommt im nächsten Schritt. Bis dahin ab und zu eine Sicherung speichern.'),
+    el('div', { class: 'zeile eng' },
+      el('button', { class: 'knopf zart', onclick: () => {
+        const blob = new Blob([JSON.stringify(z, null, 1)], { type: 'application/json' });
+        const a = el('a', { href: URL.createObjectURL(blob), download: `gym-sicherung-${datum(Date.now())}.json` });
+        document.body.append(a); a.click(); a.remove();
+      } }, 'Speichern'),
+      el('button', { class: 'knopf zart', onclick: () => datei.click() }, 'Laden'), datei)));
+
+  main.append(el('p', { class: 'leise klein mitte' }, 'Gym-App 0.1 · Richtwerte: strengthlevel.com'));
+}
+
+function tagEditor(app, tag) {
+  const z = app.z;
+  const det = el('details', { class: 'tag', open: offenerTag === tag.id ? true : null });
+  det.addEventListener('toggle', () => { if (det.open) offenerTag = tag.id; else if (offenerTag === tag.id) offenerTag = null; });
+  const wt = el('select', { class: 'feld klein', 'aria-label': `Wochentag für ${tag.name}` },
+    WOCHENTAGE.map((w, i) => el('option', { value: i, selected: (tag.wochentag || 0) === i ? true : null }, i ? w : 'kein fester Tag')));
+  wt.addEventListener('change', () => app.aendern(z => { tagIn(z, tag.id).wochentag = Number(wt.value) || null; z.plan.t = Date.now(); }));
+  det.append(el('summary', {}, el('strong', {}, tag.name), el('span', { class: 'leise klein' }, ` · ${WOCHENTAGE[tag.wochentag] || 'flexibel'} · ${tag.uebungen.length} Übungen`)), wt);
+
+  tag.uebungen.forEach((e, i) => {
+    const u = uebung(z, e.id);
+    const anz = (feld, label) => {
+      const f = el('input', { class: 'zahl klein', inputmode: 'numeric', value: String(e[feld] ?? 0), 'aria-label': `${label} ${u?.name}` });
+      f.addEventListener('change', () => {
+        const n = zahl(f.value);
+        if (n == null || n < 0 || n > 10 || !Number.isInteger(n)) { toast('0 bis 10'); app.zeige(); return; }
+        app.aendern(z => { tagIn(z, tag.id).uebungen[i][feld] = n; z.plan.t = Date.now(); });
+      });
+      return el('label', { class: 'eingabe klein' }, f, el('span', { class: 'einheit' }, label));
+    };
+    det.append(el('div', { class: 'planzeile' },
+      el('div', { class: 'name' }, u?.name || e.id, e.notiz ? el('div', { class: 'leise klein' }, e.notiz) : null),
+      el('div', { class: 'zeile eng' }, anz('aufw', 'Aufw.'), anz('arbeit', 'Sätze'),
+        el('button', { class: 'mini', 'aria-label': 'nach oben', disabled: i === 0 ? true : null, onclick: () => schiebe(app, tag.id, i, -1) }, '↑'),
+        el('button', { class: 'mini', 'aria-label': 'nach unten', disabled: i === tag.uebungen.length - 1 ? true : null, onclick: () => schiebe(app, tag.id, i, 1) }, '↓'),
+        el('button', { class: 'mini', 'aria-label': 'entfernen', onclick: () => {
+          if (confirm(`${u?.name || e.id} aus ${tag.name} entfernen?`)) app.aendern(z => { tagIn(z, tag.id).uebungen.splice(i, 1); z.plan.t = Date.now(); });
+        } }, '✕'))));
+  });
+  const neu = el('select', { class: 'feld', 'aria-label': `Übung zu ${tag.name} hinzufügen` }, el('option', { value: '' }, '+ Übung hinzufügen …'),
+    alleUebungen(z).sort((a, b) => a.name.localeCompare(b.name, 'de')).map(u => el('option', { value: u.id }, `${u.name}${GERAET_HINWEIS[u.geraet] ? '' : ''}`)));
+  neu.addEventListener('change', () => {
+    if (!neu.value) return;
+    const id = neu.value;
+    app.aendern(z => { tagIn(z, tag.id).uebungen.push({ id, aufw: 1, arbeit: 2, notiz: '' }); z.plan.t = Date.now(); });
+  });
+  det.append(neu);
+  return det;
+}
+const tagIn = (z, id) => z.plan.tage.find(t => t.id === id);
+function schiebe(app, tagId, i, d) {
+  app.aendern(z => { const l = tagIn(z, tagId).uebungen; [l[i], l[i + d]] = [l[i + d], l[i]]; z.plan.t = Date.now(); });
+}
